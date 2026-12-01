@@ -96,6 +96,16 @@ type ToyotaConnectRequest struct {
 	MinIncrease float32 `json:"minIncrease" binding:"omitempty,min=2,max=50"`
 }
 
+type FordLoginRequest struct {
+	ClientID     string `json:"clientId" binding:"required,max=100"`
+	ClientSecret string `json:"clientSecret" binding:"required,max=200"`
+	RedirectURL  string `json:"redirectUrl" binding:"required,url,max=300"` // as registered at Ford
+}
+
+type FordCodeRequest struct {
+	URL string `json:"url" binding:"required,max=4000"` // the address Ford sent the browser to (or the code)
+}
+
 type RenaultCodeRequest struct {
 	Code string `json:"code" binding:"required,max=20"`
 }

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -494,5 +495,97 @@ func TestToyotaConnectAndPoll(t *testing.T) {
 	db.DB.Model(&db.CarAccount{}).Where("id = ?", a.ID).Update("token_at", nil)
 	if _, err := RefreshCarAccount(u.ID, a.ID); err != nil || logins != 2 {
 		t.Fatalf("login again: %v (logins %d)", err, logins)
+	}
+}
+
+// fake Ford: OAuth code → tokens, /garage (one car per login), /telemetry
+func TestFordConnectAndPoll(t *testing.T) {
+	setupDB(t)
+	u, v := mkUserVehicle(t, "", 52)
+	const vin = "WF0TK3R7ABCD01234"
+	refreshes := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/dah2vb2cprod.onmicrosoft.com/oauth2/v2.0/token":
+			r.ParseForm()
+			if r.URL.Query().Get("p") != "B2C_1A_FCON_AUTHORIZE" || r.FormValue("client_id") != "cid" || r.FormValue("client_secret") != "sec" {
+				w.WriteHeader(401)
+				fmt.Fprint(w, `{"error":"invalid_client","error_description":"AADB2C90081: The specified client_secret does not match.\nCorrelation ID: x"}`)
+				return
+			}
+			switch r.FormValue("grant_type") {
+			case "authorization_code":
+				if r.FormValue("code") != "c1" || r.FormValue("redirect_uri") != "https://fuel.example/settings" {
+					w.WriteHeader(400)
+					fmt.Fprint(w, `{"error":"invalid_grant"}`)
+					return
+				}
+				fmt.Fprint(w, `{"access_token":"at1","refresh_token":"rt1","expires_in":1800}`)
+			case "refresh_token":
+				refreshes++
+				fmt.Fprint(w, `{"access_token":"at2","refresh_token":"rt2","expires_in":1800}`)
+			}
+		case "/fcon-query/v1/garage":
+			if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer at") {
+				w.WriteHeader(401)
+				return
+			}
+			fmt.Fprintf(w, `{"vin":%q,"vehicleType":"2023 Kuga","modelName":"Kuga"}`, vin)
+		case "/fcon-query/v1/telemetry":
+			if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer at") {
+				w.WriteHeader(401)
+				return
+			}
+			fmt.Fprint(w, `{"updateTime":"2026-12-01T05:34:24.902Z","metrics":{"odometer":{"value":20123.4,"unit":"KILOMETER"},"fuelLevel":{"value":47.5},"position":{"value":{"location":{"lat":1}}}}}`)
+		default:
+			t.Errorf("unexpected %s", r.URL)
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("CARS_FORD_API", srv.URL)
+
+	if _, err := FordFinish(u.ID, "https://fuel.example/settings?code=c1&state=x"); err == nil {
+		t.Fatal("finish without start must fail")
+	}
+	login, err := FordStart(u.ID, "cid", "sec", "https://fuel.example/settings")
+	lu, _ := url.Parse(login)
+	state := lu.Query().Get("state")
+	if err != nil || lu.Path != "/fcon-public/v1/auth/init" || len(state) != 16 || lu.Query().Get("redirect_uri") != "https://fuel.example/settings" {
+		t.Fatalf("login address: %s %v", login, err)
+	}
+	if _, err := FordFinish(u.ID, "https://fuel.example/settings?code=c1&state=0000000000000000"); err == nil || !strings.Contains(err.Error(), "another login") {
+		t.Fatalf("foreign state: %v", err)
+	}
+	a, err := FordFinish(u.ID, "https://fuel.example/settings?code=c1&state="+state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Vins) != 1 || a.Vins[0] != vin || a.RefreshToken != "rt1" || a.Extra["redirect"] != "https://fuel.example/settings" {
+		t.Fatalf("account: %+v", a)
+	}
+	if _, err := UpdateCarAccount(u.ID, a.ID, models.UpdateCarAccountRequest{Links: map[string]string{vin: v.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	db.DB.Model(&db.CarAccount{}).Where("id = ?", a.ID).Update("token_at", nil) // expired
+	if _, err := RefreshCarAccount(u.ID, a.ID); err != nil || refreshes != 1 {
+		t.Fatalf("refresh + telemetry: %v (%d)", err, refreshes)
+	}
+	db.DB.First(&v, "id = ?", v.ID)
+	if v.CarLevel == nil || *v.CarLevel != 47.5 || *v.CarOdo != 20123.4 {
+		t.Fatalf("telemetry stored: %v %v", v.CarLevel, v.CarOdo)
+	}
+	// the yearly new login (bare code pasted): same car → same account, links kept
+	FordStart(u.ID, "cid", "sec", "https://fuel.example/settings")
+	if a2, err := FordFinish(u.ID, " c1 "); err != nil || a2.ID != a.ID || a2.Links[vin] != v.ID {
+		t.Fatalf("new login for the same car: %+v %v", a2, err)
+	}
+	var n int64
+	if db.DB.Model(&db.CarAccount{}).Count(&n); n != 1 {
+		t.Fatalf("one account: %d", n)
+	}
+	FordStart(u.ID, "cid", "wrong", "https://fuel.example/settings")
+	if _, err := FordFinish(u.ID, "c1"); err == nil || !strings.Contains(err.Error(), "AADB2C90081") {
+		t.Fatalf("wrong secret: %v", err)
 	}
 }

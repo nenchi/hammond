@@ -1,7 +1,7 @@
 <script>
 import axios from 'axios'
 
-// Car maker logins (BMW CarData, VW Group EU Data Act, My Renault, MyToyota): hammond reads fuel level and odometer itself, no Home Assistant.
+// Car maker logins (BMW CarData, VW Group EU Data Act, My Renault, MyToyota, FordConnect): hammond reads fuel level and odometer itself, no Home Assistant.
 export default {
   props: {
     vehicles: { type: Array, required: true },
@@ -20,6 +20,9 @@ export default {
       },
       renault: { email: '', password: '', country: 'DE', pollMinutes: 15, minIncrease: 10 },
       toyota: { brand: 'toyota', email: '', password: '', pollMinutes: 15, minIncrease: 10 },
+      ford: { clientId: '', clientSecret: '', redirectUrl: window.location.origin + '/settings' },
+      fordStarted: false,
+      fordReturned: '',
       renaultCode: '',
       renaultCodeTo: '', // obfuscated e-mail the code went to; set = waiting for the code
       connecting: false,
@@ -30,6 +33,13 @@ export default {
   mounted() {
     this.load()
     if (!this.vehicles.length) this.$store.dispatch('vehicles/fetchVehicles')
+    // back from Ford's login (redirect URL = this page): finish it with the address
+    const q = this.$route.query
+    if (q.code && q.state) {
+      this.fordReturned = window.location.href
+      this.$router.replace({ query: {} })
+      this.finishFord()
+    }
   },
   beforeDestroy() {
     clearTimeout(this.timer)
@@ -116,6 +126,29 @@ export default {
         .catch((ex) => this.toast(this.errorText(ex), false))
         .finally(() => (this.connecting = false))
     },
+    startFord() {
+      axios
+        .post('/api/me/cars/ford/login', this.ford)
+        .then(({ data }) => {
+          this.fordStarted = true
+          window.open(data.url, '_blank', 'noopener')
+        })
+        .catch((ex) => this.toast(this.errorText(ex), false))
+    },
+    finishFord() {
+      this.connecting = true
+      axios
+        .post('/api/me/cars/ford/code', { url: this.fordReturned })
+        .then(() => {
+          this.fordStarted = false
+          this.fordReturned = ''
+          this.ford.clientSecret = ''
+          this.toast('Ford connected: link your car below')
+          return this.load()
+        })
+        .catch((ex) => this.toast(this.errorText(ex), false))
+        .finally(() => (this.connecting = false))
+    },
     save(a) {
       axios
         .put(`/api/me/cars/${a.id}`, {
@@ -146,6 +179,7 @@ export default {
     },
     title(a) {
       if (a.provider === 'renault') return 'Renault / Dacia'
+      if (a.provider === 'ford') return 'Ford'
       if (a.provider === 'toyota') return a.brand === 'lexus' ? 'Lexus' : 'Toyota'
       return a.provider === 'bmw'
         ? 'BMW / MINI'
@@ -305,6 +339,31 @@ export default {
         ></b-field>
       </b-field>
       <b-button native-type="submit" type="is-primary" :loading="connecting">Connect</b-button>
+    </form>
+    <form class="box ford" @submit.prevent="startFord">
+      <h2 class="has-text-weight-semibold mb-2">Add Ford (FordConnect, official)</h2>
+      <p class="help mb-2">
+        Once: on <a href="https://developer.ford.com/" target="_blank" rel="noopener">developer.ford.com</a> (free account) register an
+        application in the EU, UK or NA portal, with the redirect URL below as "Authorization Code" redirect. Ford checks that it can reach
+        that address: if your hammond isn't on the internet, use any https page you have and paste the address you land on after the login.
+        One login per car; Ford asks for a new login once a year. Odometer and fuel or battery level every 15 minutes or more.
+      </p>
+      <b-field grouped group-multiline>
+        <b-field label="Client ID" expanded><b-input v-model.trim="ford.clientId" required autocomplete="off"></b-input></b-field>
+        <b-field label="Client secret" expanded
+          ><b-input v-model="ford.clientSecret" type="password" password-reveal required autocomplete="new-password"></b-input
+        ></b-field>
+      </b-field>
+      <b-field label="Redirect URL (as registered at Ford)">
+        <b-input v-model.trim="ford.redirectUrl" type="url" required></b-input>
+      </b-field>
+      <b-button native-type="submit" type="is-primary">Log in at Ford</b-button>
+      <template v-if="fordStarted">
+        <b-field label="After the login: the address your browser shows (only needed if it isn't this hammond page)" class="mt-3">
+          <b-input v-model.trim="fordReturned" placeholder="https://…?code=…&state=…"></b-input>
+        </b-field>
+        <b-button :loading="connecting" :disabled="!fordReturned" @click="finishFord">Finish</b-button>
+      </template>
     </form>
   </div>
 </template>
