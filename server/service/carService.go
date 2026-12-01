@@ -26,7 +26,7 @@ func carURL(name, def string) string {
 	return def
 }
 
-var carSources = map[string]string{"bmw": "BMW CarData", "vw": "EU Data Act"}
+var carSources = map[string]string{"bmw": "BMW CarData", "vw": "EU Data Act", "renault": "My Renault"}
 
 // minutes the level must stop rising before the detection is made (still filling, or the next dataset)
 const carSettle = 10 * time.Minute
@@ -142,10 +142,14 @@ func CarTimer() {
 		for i := range accs {
 			a := &accs[i]
 			switch a.Provider {
-			case "vw":
+			case "vw", "renault":
 				if time.Since(vwLastTry[a.ID]) >= time.Duration(max(a.PollMinutes, 15))*time.Minute {
 					vwLastTry[a.ID] = time.Now()
-					if err := vwPoll(a); err != nil {
+					poll := vwPoll
+					if a.Provider == "renault" {
+						poll = renaultPoll
+					}
+					if err := poll(a); err != nil {
 						carError(a.ID, err)
 					}
 				}
@@ -159,7 +163,7 @@ func CarTimer() {
 	}
 }
 
-var vwLastTry = map[string]time.Time{} // only CarTimer's goroutine
+var vwLastTry = map[string]time.Time{} // by account (VW, Renault); only CarTimer's goroutine
 
 func carError(id string, err error) {
 	log.Printf("cars %s: %s", id, err)
@@ -224,6 +228,8 @@ func RefreshCarAccount(userID, id string) (*db.CarAccount, error) {
 	switch a.Provider {
 	case "vw":
 		err = vwPoll(a)
+	case "renault":
+		err = renaultPoll(a)
 	case "bmw":
 		bmwStopStream(a.ID)
 		err = bmwEnsureStream(a)

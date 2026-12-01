@@ -8,7 +8,7 @@ import "time"
 type CarAccount struct {
 	Base
 	UserID   string `gorm:"index" json:"userId"`
-	Provider string `json:"provider"` // "bmw" | "vw"
+	Provider string `json:"provider"` // "bmw" | "vw" | "renault"
 	Brand    string `json:"brand"`    // vw: volkswagen, audi, skoda, seat, cupra
 	Login    string `json:"login"`    // bmw: CarData client ID; vw: e-mail
 	Password string `json:"-"`        // vw
@@ -17,6 +17,8 @@ type CarAccount struct {
 	IDToken      string     `json:"-"`
 	TokenAt      *time.Time `json:"-"`
 	Gcid         string     `json:"-"`
+	// renault: Gigya login token in RefreshToken; country, account id and remembered device ids here
+	Extra map[string]string `gorm:"serializer:json" json:"-"`
 	// VINs on the account and which hammond vehicle each one feeds ({vin: vehicleId}, "" = none)
 	Vins  []string          `gorm:"serializer:json" json:"vins"`
 	Links map[string]string `gorm:"serializer:json" json:"links"`
