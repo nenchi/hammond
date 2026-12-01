@@ -9,14 +9,14 @@ BASE = sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "http://127.0.0.1:3000"
 EMAIL, PASSWORD = "admin@example.com", "smoke-test-pass"
 
 
-def call(method, path, body=None, token=None, raw=False):
+def call(method, path, body=None, token=None, raw=False, timeout=10):
     req = urllib.request.Request(BASE + path, method=method,
                                  data=json.dumps(body).encode() if body is not None else None)
     req.add_header("Content-Type", "application/json")
     if token:
         req.add_header("Authorization", "Bearer " + token)
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             data = r.read()
             return r.status, data.decode() if raw else (json.loads(data) if data else None)
     except urllib.error.HTTPError as e:
@@ -526,9 +526,10 @@ s, r = call("PUT", f"/api/vehicles/{vid}/tripEntities", {"ignition": "../api/con
 check("trip entity must be an entity id", s == 422, (s, r))
 call("PUT", f"/api/vehicles/{vid}/tripEntities", {"ignition": "sensor.ci_ignition", "fuelLevel": "sensor.ci_fuel",
                                                    "phoneLocation": "device_tracker.ci_phone"}, token=tok)
-s, r = call("POST", f"/api/vehicles/{vid}/trips/sync", token=tok)
+# trip sync looks up start/end addresses on the public Nominatim (1 request/s, sometimes slow): not 10 s
+s, r = call("POST", f"/api/vehicles/{vid}/trips/sync", token=tok, timeout=60)
 check("trips: sync reads 2 drives from HA", s == 200 and r["added"] == 2, (s, r))
-s, r = call("POST", f"/api/vehicles/{vid}/trips/sync", token=tok)
+s, r = call("POST", f"/api/vehicles/{vid}/trips/sync", token=tok, timeout=60)
 check("trips: a second sync adds nothing", s == 200 and r["added"] == 0, (s, r))
 s, trips = call("GET", f"/api/vehicles/{vid}/trips", token=tok)
 t = trips[0] if s == 200 and trips else {}
@@ -575,11 +576,11 @@ call("DELETE", f"/api/me/apikeys/{k2['apiKey']['id']}", token=tok)
 s, csv_text = call("GET", f"/api/vehicles/{vid}/trips.csv", token=tok, raw=True)
 check("trips: CSV export", s == 200 and "Customer A" in str(csv_text) and "Toll 12.50 A3" in str(csv_text), (s, csv_text))
 s, _ = call("DELETE", f"/api/trips/{trips[0]['id']}", token=tok)
-s2, r = call("POST", f"/api/vehicles/{vid}/trips/sync", token=tok)
+s2, r = call("POST", f"/api/vehicles/{vid}/trips/sync", token=tok, timeout=60)
 s3, left = call("GET", f"/api/vehicles/{vid}/trips", token=tok)
 check("trips: a deleted trip stays deleted after the next sync", s == 200 and s2 == 200 and r["added"] == 0 and left == [], (s, s2, r, left))
 s, _ = call("PUT", f"/api/vehicles/{vid}/tripsPaused", {"paused": True}, token=tok)
-s2, r = call("POST", f"/api/vehicles/{vid}/trips/sync", token=tok)
+s2, r = call("POST", f"/api/vehicles/{vid}/trips/sync", token=tok, timeout=60)
 s3, _ = call("PUT", f"/api/vehicles/{vid}/tripsPaused", {"paused": False}, token=tok)
 # a trip by hand without litres: fuel estimated from the fill-ups (km × their average); deleted again
 y = time.strftime("%Y-%m-%dT", time.gmtime(time.time() - 3 * 86400))
