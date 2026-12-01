@@ -88,6 +88,14 @@ type RenaultConnectRequest struct {
 	MinIncrease float32 `json:"minIncrease" binding:"omitempty,min=2,max=50"`
 }
 
+type ToyotaConnectRequest struct {
+	Brand       string  `json:"brand" binding:"required,oneof=toyota lexus"`
+	Email       string  `json:"email" binding:"required,max=200"`
+	Password    string  `json:"password" binding:"required,max=200"`
+	PollMinutes int     `json:"pollMinutes" binding:"omitempty,min=15,max=1440"`
+	MinIncrease float32 `json:"minIncrease" binding:"omitempty,min=2,max=50"`
+}
+
 type RenaultCodeRequest struct {
 	Code string `json:"code" binding:"required,max=20"`
 }

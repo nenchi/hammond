@@ -8,10 +8,10 @@ import "time"
 type CarAccount struct {
 	Base
 	UserID   string `gorm:"index" json:"userId"`
-	Provider string `json:"provider"` // "bmw" | "vw" | "renault"
-	Brand    string `json:"brand"`    // vw: volkswagen, audi, skoda, seat, cupra
+	Provider string `json:"provider"` // "bmw" | "vw" | "renault" | "toyota"
+	Brand    string `json:"brand"`    // vw: volkswagen, audi, skoda, seat, cupra; toyota: toyota, lexus
 	Login    string `json:"login"`    // bmw: CarData client ID; vw: e-mail
-	Password string `json:"-"`        // vw
+	Password string `json:"-"`        // vw, toyota
 	// bmw: tokens of the device login; GCID = the account id the MQTT stream needs
 	RefreshToken string     `json:"-"`
 	IDToken      string     `json:"-"`

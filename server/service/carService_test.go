@@ -3,6 +3,10 @@ package service
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -375,5 +379,120 @@ func TestRenaultConnectAndPoll(t *testing.T) {
 	db.DB.First(&v, "id = ?", v.ID)
 	if v.CarLevel == nil || *v.CarLevel != 25 || *v.CarOdo != 5566.78 {
 		t.Fatalf("10 of 40 l = 25 %%, odometer: %v %v", v.CarLevel, v.CarOdo)
+	}
+}
+
+// fake Toyota login (ForgeRock callbacks → code → tokens) + telemetry
+func TestToyotaConnectAndPoll(t *testing.T) {
+	setupDB(t)
+	u, v := mkUserVehicle(t, "", 45)
+	const vin = "JTDKB000000000001"
+	idToken := "h." + base64.RawURLEncoding.EncodeToString([]byte(`{"uuid":"u-1"}`)) + ".s"
+	logins, refreshes, refreshOK := 0, 0, true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tokens := func() {
+			fmt.Fprintf(w, `{"access_token":"at%d","refresh_token":"rt","id_token":%q,"expires_in":3600}`, logins+refreshes, idToken)
+		}
+		switch r.URL.Path {
+		case "/json/realms/root/realms/tme/authenticate":
+			var d map[string]interface{}
+			json.NewDecoder(r.Body).Decode(&d)
+			if d["callbacks"] == nil {
+				fmt.Fprint(w, `{"authId":"a","callbacks":[{"type":"NameCallback","output":[{"name":"prompt","value":"User Name"}],"input":[{"name":"IDToken1","value":""}]},
+					{"type":"PasswordCallback","output":[{"name":"prompt","value":"Password"}],"input":[{"name":"IDToken2","value":""}]}]}`)
+				return
+			}
+			b, _ := json.Marshal(d)
+			if !strings.Contains(string(b), `"value":"me@example.com"`) || !strings.Contains(string(b), `"value":"secret"`) {
+				w.WriteHeader(401)
+				fmt.Fprint(w, `{"code":401,"reason":"Unauthorized","message":"Login failure"}`)
+				return
+			}
+			fmt.Fprint(w, `{"tokenId":"tid","successUrl":"/"}`)
+		case "/oauth2/realms/root/realms/tme/authorize":
+			if c, _ := r.Cookie("iPlanetDirectoryPro"); c == nil || c.Value != "tid" || r.URL.Query().Get("client_id") != "oneapp" {
+				w.WriteHeader(400)
+				return
+			}
+			w.Header().Set("Location", "com.toyota.oneapp:/oauth2Callback?code=c1&iss=x")
+			w.WriteHeader(http.StatusFound)
+		case "/oauth2/realms/root/realms/tme/access_token":
+			r.ParseForm()
+			if r.Header.Get("Authorization") != toyotaBasicAuth {
+				w.WriteHeader(401)
+				return
+			}
+			switch r.FormValue("grant_type") {
+			case "authorization_code":
+				if r.FormValue("code") != "c1" {
+					w.WriteHeader(400)
+					return
+				}
+				logins++
+				tokens()
+			case "refresh_token":
+				if !refreshOK {
+					w.WriteHeader(400)
+					return
+				}
+				refreshes++
+				tokens()
+			}
+		default:
+			mac := hmac.New(sha256.New, []byte(toyotaAppVersion))
+			mac.Write([]byte("u-1"))
+			if r.Header.Get("x-guid") != "u-1" || r.Header.Get("API_KEY") != toyotaAPIKey || r.Header.Get("x-brand") != "T" ||
+				r.Header.Get("x-client-ref") != hex.EncodeToString(mac.Sum(nil)) || !strings.HasPrefix(r.Header.Get("authorization"), "Bearer at") {
+				w.WriteHeader(401)
+				return
+			}
+			switch r.URL.Path {
+			case "/v2/vehicle/guid":
+				fmt.Fprintf(w, `{"payload":[{"vin":%q,"brand":"T"}],"status":"SUCCESS"}`, vin)
+			case "/v3/telemetry":
+				if r.Header.Get("vin") != vin {
+					w.WriteHeader(400)
+					return
+				}
+				fmt.Fprint(w, `{"payload":{"fuelType":"B","odometer":{"value":30420,"unit":"km"},"fuelLevel":62,"timestamp":"2026-12-01T09:45:40Z"},"status":"SUCCESS"}`)
+			default:
+				t.Errorf("unexpected %s", r.URL)
+				w.WriteHeader(404)
+			}
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("CARS_TOYOTA_AUTH", srv.URL)
+	t.Setenv("CARS_TOYOTA_API", srv.URL)
+
+	if _, err := ToyotaConnect(u.ID, "toyota", "me@example.com", "wrong", 0, 0); err == nil || !strings.Contains(err.Error(), "wrong e-mail or password") {
+		t.Fatalf("wrong password: %v", err)
+	}
+	a, err := ToyotaConnect(u.ID, "toyota", "me@example.com", "secret", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Gcid != "u-1" || len(a.Vins) != 1 || a.Vins[0] != vin || logins != 1 {
+		t.Fatalf("account: %+v (logins %d)", a, logins)
+	}
+	if _, err := UpdateCarAccount(u.ID, a.ID, models.UpdateCarAccountRequest{Links: map[string]string{vin: v.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RefreshCarAccount(u.ID, a.ID); err != nil || logins != 1 || refreshes != 0 {
+		t.Fatalf("valid token reused: %v (logins %d, refreshes %d)", err, logins, refreshes)
+	}
+	db.DB.First(&v, "id = ?", v.ID)
+	if v.CarLevel == nil || *v.CarLevel != 62 || *v.CarOdo != 30420 || v.CarDataAt.Format(time.RFC3339) != "2026-12-01T09:45:40Z" {
+		t.Fatalf("telemetry stored: %v %v %v", v.CarLevel, v.CarOdo, v.CarDataAt)
+	}
+	// expired: refresh; refresh refused: full login with the saved password
+	db.DB.Model(&db.CarAccount{}).Where("id = ?", a.ID).Update("token_at", nil)
+	if _, err := RefreshCarAccount(u.ID, a.ID); err != nil || refreshes != 1 || logins != 1 {
+		t.Fatalf("refresh: %v (logins %d, refreshes %d)", err, logins, refreshes)
+	}
+	refreshOK = false
+	db.DB.Model(&db.CarAccount{}).Where("id = ?", a.ID).Update("token_at", nil)
+	if _, err := RefreshCarAccount(u.ID, a.ID); err != nil || logins != 2 {
+		t.Fatalf("login again: %v (logins %d)", err, logins)
 	}
 }

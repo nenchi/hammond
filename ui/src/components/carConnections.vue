@@ -1,7 +1,7 @@
 <script>
 import axios from 'axios'
 
-// Car maker logins (BMW CarData, VW Group EU Data Act, My Renault): hammond reads fuel level and odometer itself, no Home Assistant.
+// Car maker logins (BMW CarData, VW Group EU Data Act, My Renault, MyToyota): hammond reads fuel level and odometer itself, no Home Assistant.
 export default {
   props: {
     vehicles: { type: Array, required: true },
@@ -19,6 +19,7 @@ export default {
         minIncrease: 10,
       },
       renault: { email: '', password: '', country: 'DE', pollMinutes: 15, minIncrease: 10 },
+      toyota: { brand: 'toyota', email: '', password: '', pollMinutes: 15, minIncrease: 10 },
       renaultCode: '',
       renaultCodeTo: '', // obfuscated e-mail the code went to; set = waiting for the code
       connecting: false,
@@ -81,12 +82,13 @@ export default {
         })
       }, 5000)
     },
-    connectVw() {
+    // VW and Toyota: one login call that lists the cars
+    connect(kind) {
       this.connecting = true
       axios
-        .post('/api/me/cars/vw', this.vw)
+        .post(`/api/me/cars/${kind}`, this[kind])
         .then(() => {
-          this.vw.password = ''
+          this[kind].password = ''
           this.toast('Connected: link your cars below')
           return this.load()
         })
@@ -144,6 +146,7 @@ export default {
     },
     title(a) {
       if (a.provider === 'renault') return 'Renault / Dacia'
+      if (a.provider === 'toyota') return a.brand === 'lexus' ? 'Lexus' : 'Toyota'
       return a.provider === 'bmw'
         ? 'BMW / MINI'
         : {
@@ -229,7 +232,7 @@ export default {
       }}</b-notification>
     </form>
 
-    <form class="box" @submit.prevent="connectVw">
+    <form class="box" @submit.prevent="connect('vw')">
       <h2 class="has-text-weight-semibold mb-2">Add Volkswagen, Audi, Škoda, SEAT, CUPRA (EU Data Act)</h2>
       <p class="help mb-2">
         First on
@@ -281,6 +284,27 @@ export default {
         <b-button native-type="submit" type="is-primary" :loading="connecting">{{ renaultCodeTo ? 'Confirm code' : 'Connect' }}</b-button>
         <b-button v-if="renaultCodeTo" @click="renaultCodeTo = ''">Cancel</b-button>
       </div>
+    </form>
+    <form class="box toyota" @submit.prevent="connect('toyota')">
+      <h2 class="has-text-weight-semibold mb-2">Add Toyota / Lexus (MyToyota, Europe)</h2>
+      <p class="help mb-2">
+        The login of the MyToyota (or Lexus Link+) app. hammond reads odometer and fuel or battery level every 15 minutes or more, as the
+        car last reported them. The password is saved here (never shown again): Toyota's login runs out and hammond logs in again by itself.
+        Unofficial: Toyota can change it any time.
+      </p>
+      <b-field grouped group-multiline>
+        <b-field label="Brand">
+          <b-select v-model="toyota.brand">
+            <option value="toyota">Toyota</option>
+            <option value="lexus">Lexus</option>
+          </b-select>
+        </b-field>
+        <b-field label="E-mail" expanded><b-input v-model.trim="toyota.email" type="email" required autocomplete="off"></b-input></b-field>
+        <b-field label="Password" expanded
+          ><b-input v-model="toyota.password" type="password" password-reveal required autocomplete="new-password"></b-input
+        ></b-field>
+      </b-field>
+      <b-button native-type="submit" type="is-primary" :loading="connecting">Connect</b-button>
     </form>
   </div>
 </template>

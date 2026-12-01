@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// RegisterCarController: the user's car maker logins (BMW CarData, VW EU Data Act, My Renault) and VIN → vehicle links
+// RegisterCarController: the user's car maker logins (BMW CarData, VW EU Data Act, My Renault, MyToyota) and VIN → vehicle links
 func RegisterCarController(router *gin.RouterGroup) {
 	fail := func(c *gin.Context, err error) { c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()}) }
 	router.GET("/me/cars", func(c *gin.Context) {
@@ -73,6 +73,19 @@ func RegisterCarController(router *gin.RouterGroup) {
 			return
 		}
 		c.JSON(http.StatusOK, r)
+	})
+	router.POST("/me/cars/toyota", func(c *gin.Context) {
+		var req models.ToyotaConnectRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			fail(c, err)
+			return
+		}
+		a, err := service.ToyotaConnect(c.MustGet("userId").(string), req.Brand, req.Email, req.Password, req.PollMinutes, req.MinIncrease)
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, a)
 	})
 	router.PUT("/me/cars/:id", func(c *gin.Context) {
 		var req models.UpdateCarAccountRequest
