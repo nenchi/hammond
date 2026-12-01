@@ -276,3 +276,104 @@ func TestBmwLogin(t *testing.T) {
 		t.Fatal("refused client ID must fail")
 	}
 }
+
+// fake Gigya + Kamereon: login needs the e-mail code once, then the cockpit gives litres + odometer
+func TestRenaultConnectAndPoll(t *testing.T) {
+	setupDB(t)
+	u, v := mkUserVehicle(t, "", 40)
+	const vin = "VF1AAAAA555777123"
+	tfaDone, litres := false, 10.0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		ok := func(body string) { fmt.Fprint(w, `{"errorCode":0,`+body+`}`) }
+		if strings.HasPrefix(r.URL.Path, "/accounts.") && r.FormValue("ApiKey") != gigyaKey {
+			fmt.Fprint(w, `{"errorCode":400093,"errorDetails":"Invalid ApiKey"}`)
+			return
+		}
+		switch r.URL.Path {
+		case "/accounts.webSdkBootstrap":
+			http.SetCookie(w, &http.Cookie{Name: "gmid", Value: "gm"})
+			http.SetCookie(w, &http.Cookie{Name: "ucid", Value: "uc"})
+			ok(`"x":1`)
+		case "/accounts.login":
+			if r.FormValue("password") != "secret" {
+				fmt.Fprint(w, `{"errorCode":403042,"errorDetails":"invalid loginID or password"}`)
+			} else if c, _ := r.Cookie("gmid"); !tfaDone || c == nil || c.Value != "gm" {
+				fmt.Fprint(w, `{"errorCode":403101,"errorDetails":"Pending Two-Factor Authentication","regToken":"reg"}`)
+			} else {
+				ok(`"sessionInfo":{"cookieValue":"login-token"}`)
+			}
+		case "/accounts.tfa.initTFA":
+			ok(`"gigyaAssertion":"ga"`)
+		case "/accounts.tfa.email.getEmails":
+			ok(`"emails":[{"id":"e1","obfuscated":"m***@example.com"}]`)
+		case "/accounts.tfa.email.sendVerificationCode":
+			ok(`"phvToken":"phv"`)
+		case "/accounts.tfa.email.completeVerification":
+			if r.FormValue("code") != "123456" || r.FormValue("phvToken") != "phv" {
+				fmt.Fprint(w, `{"errorCode":400006,"errorDetails":"Invalid parameter value"}`)
+				return
+			}
+			ok(`"providerAssertion":"pa"`)
+		case "/accounts.tfa.finalizeTFA":
+			tfaDone = r.FormValue("providerAssertion") == "pa" && r.FormValue("regToken") == "reg" && r.FormValue("tempDevice") == "false"
+			ok(`"x":1`)
+		case "/accounts.getAccountInfo":
+			ok(`"data":{"personId":"p1"}`)
+		case "/accounts.getJWT":
+			ok(`"id_token":"jwt"`)
+		default:
+			if r.Header.Get("x-gigya-id_token") != "jwt" || r.Header.Get("apikey") != kamereonKey || r.FormValue("country") != "DE" {
+				w.WriteHeader(401)
+				return
+			}
+			switch r.URL.Path {
+			case "/commerce/v1/persons/p1":
+				fmt.Fprint(w, `{"accounts":[{"accountId":"sfdc","accountType":"SFDC"},{"accountId":"acc1","accountType":"MYRENAULT","accountStatus":"ACTIVE"}]}`)
+			case "/commerce/v1/accounts/acc1/vehicles":
+				fmt.Fprintf(w, `{"vehicleLinks":[{"vin":%q}]}`, vin)
+			case "/commerce/v1/accounts/acc1/kamereon/kca/car-adapter/v1/cars/" + vin + "/cockpit":
+				fmt.Fprintf(w, `{"data":{"attributes":{"fuelQuantity":%v,"totalMileage":5566.78}}}`, litres)
+			default:
+				t.Errorf("unexpected %s", r.URL)
+				w.WriteHeader(404)
+			}
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("CARS_RENAULT_GIGYA", srv.URL)
+	t.Setenv("CARS_RENAULT_KAMEREON", srv.URL)
+
+	if _, err := RenaultConnect(u.ID, "me@example.com", "wrong", "de", 0, 0); err == nil || !strings.Contains(err.Error(), "wrong e-mail or password") {
+		t.Fatalf("wrong password: %v", err)
+	}
+	r, err := RenaultConnect(u.ID, "me@example.com", "secret", "de", 0, 0)
+	if err != nil || r.Status != "code" || r.Email != "m***@example.com" {
+		t.Fatalf("code asked: %+v %v", r, err)
+	}
+	if _, err := RenaultCode(u.ID, "000000"); err == nil {
+		t.Fatal("wrong code must fail")
+	}
+	r, err = RenaultCode(u.ID, " 123456 ")
+	if err != nil || r.Status != "done" {
+		t.Fatalf("code: %+v %v", r, err)
+	}
+	a := r.Account
+	if a.RefreshToken != "login-token" || a.Extra["account"] != "acc1" || a.Extra["gmid"] != "gm" || len(a.Vins) != 1 || a.Password != "" {
+		t.Fatalf("account (token, no password): %+v", a)
+	}
+	// later logins on this "device" need no code
+	if r, err := RenaultConnect(u.ID, "me@example.com", "secret", "DE", 0, 0); err != nil || r.Status != "done" || r.Account.ID != a.ID {
+		t.Fatalf("remembered device: %+v %v", r, err)
+	}
+	if _, err := UpdateCarAccount(u.ID, a.ID, models.UpdateCarAccountRequest{Links: map[string]string{vin: v.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RefreshCarAccount(u.ID, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	db.DB.First(&v, "id = ?", v.ID)
+	if v.CarLevel == nil || *v.CarLevel != 25 || *v.CarOdo != 5566.78 {
+		t.Fatalf("10 of 40 l = 25 %%, odometer: %v %v", v.CarLevel, v.CarOdo)
+	}
+}

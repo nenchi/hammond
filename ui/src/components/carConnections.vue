@@ -1,7 +1,7 @@
 <script>
 import axios from 'axios'
 
-// Car maker logins (BMW CarData, VW Group EU Data Act): hammond reads fuel level and odometer itself, no Home Assistant.
+// Car maker logins (BMW CarData, VW Group EU Data Act, My Renault): hammond reads fuel level and odometer itself, no Home Assistant.
 export default {
   props: {
     vehicles: { type: Array, required: true },
@@ -18,6 +18,9 @@ export default {
         pollMinutes: 15,
         minIncrease: 10,
       },
+      renault: { email: '', password: '', country: 'DE', pollMinutes: 15, minIncrease: 10 },
+      renaultCode: '',
+      renaultCodeTo: '', // obfuscated e-mail the code went to; set = waiting for the code
       connecting: false,
       busy: '',
       timer: null,
@@ -90,6 +93,27 @@ export default {
         .catch((ex) => this.toast(this.errorText(ex), false))
         .finally(() => (this.connecting = false))
     },
+    // Renault may send a code by e-mail first (two-factor); then the same form asks for it
+    connectRenault() {
+      this.connecting = true
+      const req = this.renaultCodeTo
+        ? axios.post('/api/me/cars/renault/code', { code: this.renaultCode })
+        : axios.post('/api/me/cars/renault', this.renault)
+      req
+        .then(({ data }) => {
+          if (data.status === 'code') {
+            this.renaultCodeTo = data.email || 'your e-mail'
+            return
+          }
+          this.renault.password = ''
+          this.renaultCode = ''
+          this.renaultCodeTo = ''
+          this.toast('Connected: link your cars below')
+          return this.load()
+        })
+        .catch((ex) => this.toast(this.errorText(ex), false))
+        .finally(() => (this.connecting = false))
+    },
     save(a) {
       axios
         .put(`/api/me/cars/${a.id}`, {
@@ -104,7 +128,7 @@ export default {
       this.busy = a.id
       axios
         .post(`/api/me/cars/${a.id}/refresh`)
-        .then(() => this.toast(a.provider === 'vw' ? 'Newest dataset read' : 'Stream connected'))
+        .then(() => this.toast(a.provider === 'bmw' ? 'Stream connected' : 'Newest data read'))
         .catch((ex) => this.toast(this.errorText(ex), false))
         .finally(() => {
           this.busy = ''
@@ -119,6 +143,7 @@ export default {
       })
     },
     title(a) {
+      if (a.provider === 'renault') return 'Renault / Dacia'
       return a.provider === 'bmw'
         ? 'BMW / MINI'
         : {
@@ -169,7 +194,7 @@ export default {
         No cars on this account yet (BMW: they appear with the first stream message).
       </p>
       <b-field grouped group-multiline>
-        <b-field v-if="a.provider === 'vw'" label="Download every (minutes)" message="15 or more">
+        <b-field v-if="a.provider !== 'bmw'" label="Download every (minutes)" message="15 or more">
           <b-input v-model.number="a.pollMinutes" type="number" min="15" max="1440"></b-input>
         </b-field>
         <b-field label="Fill-up = level rises by at least (%)">
@@ -178,7 +203,7 @@ export default {
       </b-field>
       <div class="buttons">
         <b-button type="is-primary" class="save-car" @click="save(a)">Save</b-button>
-        <b-button :loading="busy === a.id" @click="refresh(a)">{{ a.provider === 'vw' ? 'Fetch now' : 'Reconnect' }}</b-button>
+        <b-button :loading="busy === a.id" @click="refresh(a)">{{ a.provider === 'bmw' ? 'Reconnect' : 'Fetch now' }}</b-button>
         <b-button type="is-danger" outlined @click="remove(a)">Remove</b-button>
       </div>
     </div>
@@ -228,6 +253,34 @@ export default {
         ></b-field>
       </b-field>
       <b-button native-type="submit" type="is-primary" :loading="connecting">Connect</b-button>
+    </form>
+    <form class="box renault" @submit.prevent="connectRenault">
+      <h2 class="has-text-weight-semibold mb-2">Add Renault / Dacia (My Renault)</h2>
+      <p class="help mb-2">
+        The login of the My Renault (or My Dacia) app. Renault may e-mail you a code first. hammond keeps only Renault's login token, not
+        your password; it reads odometer and fuel every 15 minutes or more (fuel needs the tank size in Edit vehicle; electric cars:
+        battery). Unofficial: Renault can change it any time. EU accounts only.
+      </p>
+      <template v-if="!renaultCodeTo">
+        <b-field grouped group-multiline>
+          <b-field label="Country" message="e.g. DE">
+            <b-input v-model.trim="renault.country" maxlength="2" style="width: 6rem" required></b-input>
+          </b-field>
+          <b-field label="E-mail" expanded
+            ><b-input v-model.trim="renault.email" type="email" required autocomplete="off"></b-input
+          ></b-field>
+          <b-field label="Password" expanded
+            ><b-input v-model="renault.password" type="password" password-reveal required autocomplete="new-password"></b-input
+          ></b-field>
+        </b-field>
+      </template>
+      <b-field v-else :label="`Code sent to ${renaultCodeTo}`" class="renault-code">
+        <b-input v-model.trim="renaultCode" required autocomplete="one-time-code" inputmode="numeric"></b-input>
+      </b-field>
+      <div class="buttons">
+        <b-button native-type="submit" type="is-primary" :loading="connecting">{{ renaultCodeTo ? 'Confirm code' : 'Connect' }}</b-button>
+        <b-button v-if="renaultCodeTo" @click="renaultCodeTo = ''">Cancel</b-button>
+      </div>
     </form>
   </div>
 </template>

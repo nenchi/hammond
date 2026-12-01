@@ -80,6 +80,18 @@ type VwConnectRequest struct {
 	MinIncrease float32 `json:"minIncrease" binding:"omitempty,min=2,max=50"`
 }
 
+type RenaultConnectRequest struct {
+	Email       string  `json:"email" binding:"required,max=200"`
+	Password    string  `json:"password" binding:"required,max=200"`
+	Country     string  `json:"country" binding:"required,len=2"` // of the My Renault account: DE, FR, …
+	PollMinutes int     `json:"pollMinutes" binding:"omitempty,min=15,max=1440"`
+	MinIncrease float32 `json:"minIncrease" binding:"omitempty,min=2,max=50"`
+}
+
+type RenaultCodeRequest struct {
+	Code string `json:"code" binding:"required,max=20"`
+}
+
 type UpdateCarAccountRequest struct {
 	Links       map[string]string `json:"links"` // vin → vehicle id ("" = none)
 	PollMinutes *int              `json:"pollMinutes" binding:"omitempty,min=15,max=1440"`
