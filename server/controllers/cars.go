@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// RegisterCarController: the user's car maker logins (BMW CarData, VW EU Data Act, My Renault, MyToyota) and VIN → vehicle links
+// RegisterCarController: the user's car maker logins (BMW CarData, VW EU Data Act, My Renault, MyToyota, FordConnect) and VIN → vehicle links
 func RegisterCarController(router *gin.RouterGroup) {
 	fail := func(c *gin.Context, err error) { c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()}) }
 	router.GET("/me/cars", func(c *gin.Context) {
@@ -81,6 +81,32 @@ func RegisterCarController(router *gin.RouterGroup) {
 			return
 		}
 		a, err := service.ToyotaConnect(c.MustGet("userId").(string), req.Brand, req.Email, req.Password, req.PollMinutes, req.MinIncrease)
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, a)
+	})
+	router.POST("/me/cars/ford/login", func(c *gin.Context) {
+		var req models.FordLoginRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			fail(c, err)
+			return
+		}
+		u, err := service.FordStart(c.MustGet("userId").(string), req.ClientID, req.ClientSecret, req.RedirectURL)
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"url": u})
+	})
+	router.POST("/me/cars/ford/code", func(c *gin.Context) {
+		var req models.FordCodeRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			fail(c, err)
+			return
+		}
+		a, err := service.FordFinish(c.MustGet("userId").(string), req.URL)
 		if err != nil {
 			fail(c, err)
 			return

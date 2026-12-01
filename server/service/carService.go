@@ -26,7 +26,7 @@ func carURL(name, def string) string {
 	return def
 }
 
-var carSources = map[string]string{"bmw": "BMW CarData", "vw": "EU Data Act", "renault": "My Renault", "toyota": "MyToyota"}
+var carSources = map[string]string{"bmw": "BMW CarData", "vw": "EU Data Act", "renault": "My Renault", "toyota": "MyToyota", "ford": "FordConnect"}
 
 // minutes the level must stop rising before the detection is made (still filling, or the next dataset)
 const carSettle = 10 * time.Minute
@@ -160,7 +160,7 @@ func CarTimer() {
 }
 
 // providers read on a schedule (BMW streams instead)
-var carPollers = map[string]func(*db.CarAccount) error{"vw": vwPoll, "renault": renaultPoll, "toyota": toyotaPoll}
+var carPollers = map[string]func(*db.CarAccount) error{"vw": vwPoll, "renault": renaultPoll, "toyota": toyotaPoll, "ford": fordPoll}
 
 var carLastPoll = map[string]time.Time{} // by account; only CarTimer's goroutine
 

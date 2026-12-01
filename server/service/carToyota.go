@@ -172,7 +172,9 @@ func toyotaAccess(a *db.CarAccount) (string, error) {
 		}
 	}
 	toyotaSave(a, t)
-	db.DB.Select("id_token", "refresh_token", "token_at", "gcid").Save(a)
+	if a.ID != "" {
+		db.DB.Select("id_token", "refresh_token", "token_at", "gcid").Save(a)
+	}
 	return a.IDToken, nil
 }
 
@@ -207,7 +209,7 @@ func toyotaGet(a *db.CarAccount, path, vin string, out interface{}) error {
 		return fmt.Errorf("Toyota not reachable: %v", err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusUnauthorized {
+	if resp.StatusCode == http.StatusUnauthorized && a.ID != "" {
 		a.TokenAt = nil // next time: refresh / log in again
 		db.DB.Select("token_at").Save(a)
 	}
