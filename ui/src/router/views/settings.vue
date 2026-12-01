@@ -6,13 +6,14 @@ import axios from 'axios'
 import { parseAndFormatDateTime } from '@utils/format-date'
 import PriceProfilesEditor from '@components/priceProfilesEditor.vue'
 import ConnectionsSettings from '@components/connectionsSettings.vue'
+import CarConnections from '@components/carConnections.vue'
 import NotificationSettings from '@components/notificationSettings.vue'
 
 export default {
   page: {
     title: 'Settings',
   },
-  components: { Layout, PriceProfilesEditor, ConnectionsSettings, NotificationSettings },
+  components: { Layout, PriceProfilesEditor, ConnectionsSettings, NotificationSettings, CarConnections },
   props: {
     user: {
       type: Object,
@@ -60,7 +61,7 @@ export default {
     this.fetchApiKeys()
   },
   computed: {
-    ...mapState('vehicles', ['currencyMasters', 'distanceUnitMasters']),
+    ...mapState('vehicles', ['currencyMasters', 'distanceUnitMasters', 'vehicles']),
     ...mapState('auth', ['currentUser']),
     isAdmin() {
       return this.currentUser && this.currentUser.role === 'ADMIN'
@@ -327,6 +328,7 @@ export default {
           >Yours are asked first, then the ones the admin shares.</PriceProfilesEditor
         >
         <NotificationSettings />
+        <CarConnections :vehicles="vehicles" />
         <ConnectionsSettings :me="me" />
         <div class="box api-keys">
           <h1 class="subtitle">API keys</h1>

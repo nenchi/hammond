@@ -112,7 +112,7 @@ export default {
       if (Math.round(o.value) !== this.fillupModel.odoReading) return ''
       const min = Math.max(0, Math.round((Date.now() - new Date(o.updatedAt)) / 60000))
       const ago = min < 60 ? `${min} min` : min < 2880 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} days`
-      return `From Home Assistant, updated ${ago} ago`
+      return `From ${o.entity === 'car' ? 'the car' : 'Home Assistant'}, updated ${ago} ago`
     },
     // more than the tank holds: a typo, or two fill-ups in one entry (soft, like the odometer check)
     qtyWarning() {
