@@ -63,6 +63,9 @@ var haClient = &http.Client{Timeout: 5 * time.Second}
 func CurrentOdometer(userID string, v *db.Vehicle) (*Odometer, error) {
 	haURL, token := haConfig(userID)
 	if haURL == "" || token == "" || v.OdometerEntity == "" {
+		if v.CarOdo != nil && v.CarDataAt != nil { // from a car connection (Settings → Car connections)
+			return &Odometer{Configured: true, Value: *v.CarOdo, UpdatedAt: *v.CarDataAt, Entity: "car"}, nil
+		}
 		return &Odometer{}, nil
 	}
 	req, _ := http.NewRequest("GET", haURL+"/api/states/"+v.OdometerEntity, nil)

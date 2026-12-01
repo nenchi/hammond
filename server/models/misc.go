@@ -66,3 +66,22 @@ type UpdateEvccRequest struct {
 	PlaceID     string     `json:"placeId" binding:"max=64"`
 	Since       *time.Time `json:"since"`
 }
+
+// car connections (Settings → Car connections)
+type BmwLoginRequest struct {
+	ClientID string `json:"clientId" binding:"required,max=100"`
+}
+
+type VwConnectRequest struct {
+	Brand       string  `json:"brand" binding:"required,oneof=volkswagen audi skoda seat cupra"`
+	Email       string  `json:"email" binding:"required,max=200"`
+	Password    string  `json:"password" binding:"required,max=200"`
+	PollMinutes int     `json:"pollMinutes" binding:"omitempty,min=15,max=1440"`
+	MinIncrease float32 `json:"minIncrease" binding:"omitempty,min=2,max=50"`
+}
+
+type UpdateCarAccountRequest struct {
+	Links       map[string]string `json:"links"` // vin → vehicle id ("" = none)
+	PollMinutes *int              `json:"pollMinutes" binding:"omitempty,min=15,max=1440"`
+	MinIncrease *float32          `json:"minIncrease" binding:"omitempty,min=2,max=50"`
+}

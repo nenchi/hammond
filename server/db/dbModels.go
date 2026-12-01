@@ -134,6 +134,10 @@ type Vehicle struct {
 	TripDays string `json:"tripDays"`
 	// vehicle name in EVCC (its title): EVCC sessions of that vehicle are imported for this one
 	EvccVehicle string `json:"evccVehicle"`
+	// last values read from the car maker (Settings → Car connections); level in %, odometer in the car's unit
+	CarLevel  *float32   `json:"carLevel"`
+	CarOdo    *float64   `json:"carOdo"`
+	CarDataAt *time.Time `json:"carDataAt"`
 	// fuel gauge calibration: number of segments (default 4) and when learning was last reset
 	GaugeSegments int        `gorm:"default:4" json:"gaugeSegments"`
 	GaugeResetAt  *time.Time `json:"gaugeResetAt"`

@@ -64,10 +64,12 @@ func main() {
 	controllers.RegisterHomeAssistantController(router)
 	controllers.RegisterChargingController(router)
 	controllers.RegisterEvccController(router)
+	controllers.RegisterCarController(router)
 
 	go assetEnv()
 	go intiCron()
 	go service.EvccTimer()
+	go service.CarTimer()
 	go service.PriceWatchTimer()
 	go service.TripTimer()
 	go service.MqttTimer()
