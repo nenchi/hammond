@@ -32,11 +32,12 @@
       "automerge": true
     },
     {
-      "description": "Base image patch (alpine 3.24.4 → 3.24.5, node 24.22.2 → 24.22.3, go 1.27.3 → 1.27.4) and digest updates: automerge after the test, automatic release",
+      "description": "Base image minor + patch (alpine 3.24 → 3.25, go 1.27 → 1.28, node 24.22 → 24.23) and digest updates: automerge after the test, automatic patch release; majors by hand",
       "matchManagers": [
         "dockerfile"
       ],
       "matchUpdateTypes": [
+        "minor",
         "patch",
         "digest"
       ],
@@ -49,25 +50,6 @@
         "golang"
       ],
       "groupName": "go toolchain"
-    },
-    {
-      "description": "Base image minor (alpine 3.25, go 1.28, node 24.x minor) and every major: PR only, merged by hand",
-      "matchManagers": [
-        "dockerfile",
-        "gomod",
-        "npm"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "major"
-      ],
-      "matchPackageNames": [
-        "alpine",
-        "golang",
-        "node",
-        "go"
-      ],
-      "automerge": false
     },
     {
       "matchUpdateTypes": [
