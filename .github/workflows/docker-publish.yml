@@ -10,7 +10,7 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
-  CYPRESS_IMAGE: cypress/included:16.5.0@sha256:160c5b9f08a50d3d57dcb979d06ddb21dab0d2e0cc1c30095a4926eba70679ef
+  CYPRESS_IMAGE: cypress/included:16.5.1@sha256:3fff18af50f3b8a93cc9e51231180090b74f605a76a2368818580b93f0a3c577
 
 jobs:
   test:
