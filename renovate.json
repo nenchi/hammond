@@ -127,6 +127,17 @@
         "digest"
       ],
       "automerge": true
+    },
+    {
+      "description": "Last, so it wins over the go toolchain / vue groups: all minor/patch/digest updates and the lock refresh in ONE PR, so one merge = one patch release instead of one per dependency. Majors stay separate PRs (by hand).",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "lockFileMaintenance"
+      ],
+      "groupName": "all non-major dependencies",
+      "groupSlug": "all-minor-patch"
     }
   ],
   "customManagers": [
