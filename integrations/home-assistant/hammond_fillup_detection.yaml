@@ -55,6 +55,16 @@ blueprint:
           min: 0
           max: 60
           unit_of_measurement: min
+    ignition_sensor:
+      name: Ignition (optional)
+      description: >-
+        The car's ignition / engine state (any sensor that changes when you switch off and start). A jump
+        within 10 min of a change is a stop at the pump: sent after 1 min instead of the wait above, so
+        hammond takes the station's price close to the fill-up (prices change during the day).
+      default: ""
+      selector:
+        entity:
+          domain: [sensor, binary_sensor]
     location_entity:
       name: Location (optional)
       description: >-
@@ -93,6 +103,7 @@ variables:
   vehicle_id: !input vehicle_id
   min_increase: !input min_increase
   settle_minutes: !input settle_minutes
+  ignition_sensor: !input ignition_sensor
   notify_service: !input notify_service
   location_entity: !input location_entity
   hammond_url: !input hammond_url
@@ -120,7 +131,9 @@ action:
         value_template: "{{ previous_odometer > 0 and level - previous >= min_increase }}"
     then:
       - delay:
-          minutes: "{{ settle_minutes }}"
+          minutes: >-
+            {{ [1, settle_minutes] | min if ignition_sensor and states[ignition_sensor] is not none
+               and now() - states[ignition_sensor].last_changed < timedelta(minutes=10) else settle_minutes }}
       - variables:
           level_after: "{{ [states(level_sensor) | float(level), level] | max }}"
           payload:
