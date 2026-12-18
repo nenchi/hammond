@@ -197,9 +197,10 @@ export default {
         })
         .catch((err) => console.log(err))
     },
-    pickStation({ name, price, grade }) {
+    // auto-picked for a detection that came with a price: keep it (taken when it was detected, the live one is later)
+    pickStation({ name, price, grade, auto }) {
       this.fillupModel.fillingStation = name
-      if (price) this.fillupModel.perUnitPrice = price
+      if (price && !(auto && this.detection && this.detection.perUnitPrice)) this.fillupModel.perUnitPrice = price
       if (grade) this.fillupModel.fuelSubType = grade
       this.showMore = true
     },

@@ -21,7 +21,9 @@ level difference (see [gauge calibration](gauge.md)); you only add the price.
    [`hammond_fillup_detection.yaml`](../integrations/home-assistant/hammond_fillup_detection.yaml): step by step in
    the [main README](../README.md#automatic-fill-up-detection-home-assistant--api).
 3. With the **phone's location** (HA companion app → *Manage sensors* → *Background location* on, location "allow
-   all the time"), the detection takes the station you're at and its current price.
+   all the time"), the detection takes the station you're at and its price when the detection arrives (stored with
+   it, not looked up again when you open it). Set the blueprint's optional **Ignition** input so it's sent 1 min after
+   a stop at the pump instead of after the full wait.
 
 The detection uses the moment the level jumped (odometer, position, the car's own time), not the moment it's sent,
 so driving off before it arrives doesn't count extra kilometres. Complete it in *Detected*, or answer the price in

@@ -58,7 +58,8 @@ Then import the blueprint
 [`integrations/home-assistant/hammond_fillup_detection.yaml`](integrations/home-assistant/hammond_fillup_detection.yaml)
 (*Settings → Automations → Blueprints → Import*, paste the raw GitHub URL) and create an automation from it: pick
 the level and odometer sensors, the two helpers, the hammond vehicle ID and your phone's notify service. When the
-level jumps by at least 10 % it waits until the value is stable, sends the detection and notifies you with a link
+level jumps by at least 10 % it waits until the value is stable (1 min right after a stop at the pump, with the
+optional *Ignition* input), sends the detection and notifies you with a link
 to complete it. If the last reading before the fill-up was taken many km earlier, hammond marks the estimate
 *check quantity*.
 
@@ -80,7 +81,7 @@ price and grade (per vehicle: E5 / E10 / Diesel / 98-100 / Premium diesel / LPG;
 country publishes them, not DE/AT); the arrow next to the address opens navigation to the station
 (on Android any navigation app). Instead of the location: **Map** (OpenStreetMap, tap a point; full screen on a
 phone), a place/address search, a radius of 2–25 km and the price source (Auto = the country of the point).
-Prices are the current ones: a suggestion, check the receipt.
+Prices are the current ones (a detection keeps the price from when it arrived): a suggestion, check the receipt.
 Prices: MTS-K via Tankerkönig (CC BY 4.0).
 
 **Price watch:** *Price watch* in the menu: favourite stations (★ Watch in the list or on the map), checked in the
