@@ -1,3 +1,5 @@
+@use 'sass:math';
+
 // GRID
 $size-grid-padding: 1.3rem;
 
@@ -10,10 +12,10 @@ $size-input-padding-vertical: 0.75em;
 $size-input-padding-horizontal: 1em;
 $size-input-padding: $size-input-padding-vertical $size-input-padding-horizontal;
 $size-input-border: 1px;
-$size-input-border-radius: (1em + $size-input-padding-vertical * 2) / 10;
+$size-input-border-radius: (1em + $size-input-padding-vertical * 2) * 0.1;
 
 // BUTTONS
-$size-button-padding-vertical: $size-grid-padding / 2;
-$size-button-padding-horizontal: $size-grid-padding / 1.5;
+$size-button-padding-vertical: $size-grid-padding * 0.5;
+$size-button-padding-horizontal: math.div($size-grid-padding, 1.5);
 $size-button-padding: $size-button-padding-vertical
   $size-button-padding-horizontal;

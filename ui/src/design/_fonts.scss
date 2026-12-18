@@ -1,3 +1,5 @@
+@use 'colors';
+
 $system-default-font-family: -apple-system, 'BlinkMacSystemFont', 'Segoe UI',
   'Helvetica', 'Arial', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
   'Segoe UI Symbol';
@@ -11,11 +13,11 @@ $content-font-weight: 400;
 %font-heading {
   font-family: $heading-font-family;
   font-weight: $heading-font-weight;
-  color: $color-heading-text;
+  color: colors.$color-heading-text;
 }
 
 %font-content {
   font-family: $content-font-family;
   font-weight: $content-font-weight;
-  color: $color-text;
+  color: colors.$color-text;
 }

@@ -1,3 +1,11 @@
+@use 'sass:list';
+@use 'sass:map';
+@use 'sass:math';
+@use 'sass:meta';
+@use 'sass:string';
+@use 'fonts';
+@use 'sizes';
+
 // Interpolate v1.0
 
 // This mixin generates CSS for interpolation of length properties.
@@ -46,20 +54,20 @@
   $p3: 1;
 
   // Parse Cubic Bezier string
-  @if (str-slice($easing, 1, 12) == 'kubic-bezier') {
+  @if (string.slice($easing, 1, 12) == 'kubic-bezier') {
     // Get the values between the brackets
     // TODO: Deal with different whitespace
-    $i: str-index($easing, ')'); // Get index of closing bracket
-    $values: str-slice($easing, 14, $i - 1); // Extract values between brackts
+    $i: string.index($easing, ')'); // Get index of closing bracket
+    $values: string.slice($easing, 14, $i - 1); // Extract values between brackts
     $list: typography-explode($values, ', '); // Split the values into a list
 
     @debug ($list);
 
     // Cast values to numebrs
-    $p0: typography-number(nth($list, 1));
-    $p1: typography-number(nth($list, 2));
-    $p2: typography-number(nth($list, 3));
-    $p3: typography-number(nth($list, 4));
+    $p0: typography-number(list.nth($list, 1));
+    $p1: typography-number(list.nth($list, 2));
+    $p2: typography-number(list.nth($list, 3));
+    $p3: typography-number(list.nth($list, 4));
   }
 
   @if ($easing == 'ease') {
@@ -103,7 +111,7 @@
     }
   } @else {
     // Loop through bending points
-    $t: 1 / ($bending-points + 1);
+    $t: math.div(1, $bending-points + 1);
     $i: 1;
     $prev-screen: $min-screen;
     $prev-value: $min-value;
@@ -147,14 +155,14 @@
   $max-screen,
   $max-value
 ) {
-  $a: ($max-value - $min-value) / ($max-screen - $min-screen);
+  $a: math.div($max-value - $min-value, $max-screen - $min-screen);
   $b: $min-value - $a * $min-screen;
 
   $sign: '+';
 
   @if ($b < 0) {
     $sign: '-';
-    $b: abs($b);
+    $b: math.abs($b);
   }
 
   @return calc(#{$a * 100}vw #{$sign} #{$b});
@@ -175,7 +183,7 @@
   @while ($t0 < $t1 or $break) {
     $x2: (($ax * $t2 + $bx) * $t2 + $cx) * $t2;
 
-    @if (abs($x2 - $x) < $res) {
+    @if (math.abs($x2 - $x) < $res) {
       @return $t2;
     }
 
@@ -210,15 +218,15 @@
 // Cast string to number
 // Credit: Hugo Giraudel | https://www.sassmeister.com/gist/9fa19d254864f33d4a80
 @function typography-number($value) {
-  @if type-of($value) == 'number' {
+  @if meta.type-of($value) == 'number' {
     @return $value;
-  } @else if type-of($value) != 'string' {
+  } @else if meta.type-of($value) != 'string' {
     $_: log('Value for `to-number` should be a number or a string.');
   }
 
   $result: 0;
   $digits: 0;
-  $minus: str-slice($value, 1, 1) == '-';
+  $minus: string.slice($value, 1, 1) == '-';
   $numbers: (
     '0': 0,
     '1': 1,
@@ -232,24 +240,34 @@
     '9': 9,
   );
 
-  @for $i from if($minus, 2, 1) through str-length($value) {
-    $character: str-slice($value, $i, $i);
+  $start: 1;
+  @if $minus {
+    $start: 2;
+  }
+  @for $i from $start through string.length($value) {
+    $character: string.slice($value, $i, $i);
 
-    @if not(index(map-keys($numbers), $character) or $character == '.') {
-      @return to-length(if($minus, -$result, $result), str-slice($value, $i));
+    @if not(list.index(map.keys($numbers), $character) or $character == '.') {
+      @if $minus {
+        $result: -$result;
+      }
+      @return to-length($result, string.slice($value, $i));
     }
 
     @if $character == '.' {
       $digits: 1;
     } @else if $digits == 0 {
-      $result: $result * 10 + map-get($numbers, $character);
+      $result: $result * 10 + map.get($numbers, $character);
     } @else {
       $digits: $digits * 10;
-      $result: $result + map-get($numbers, $character) / $digits;
+      $result: $result + math.div(map.get($numbers, $character), $digits);
     }
   }
 
-  @return if($minus, -$result, $result);
+  @if $minus {
+    $result: -$result;
+  }
+  @return $result;
 }
 
 // Explode a string by a delimiter
@@ -258,8 +276,8 @@
   $result: ();
 
   @if $delimiter == '' {
-    @for $i from 1 through str-length($string) {
-      $result: append($result, str-slice($string, $i, $i));
+    @for $i from 1 through string.length($string) {
+      $result: list.append($result, string.slice($string, $i, $i));
     }
 
     @return $result;
@@ -267,20 +285,20 @@
   $exploding: true;
 
   @while $exploding {
-    $d-index: str-index($string, $delimiter);
+    $d-index: string.index($string, $delimiter);
 
     @if $d-index {
       @if $d-index > 1 {
-        $result: append($result, str-slice($string, 1, $d-index - 1));
-        $string: str-slice($string, $d-index + str-length($delimiter));
+        $result: list.append($result, string.slice($string, 1, $d-index - 1));
+        $string: string.slice($string, $d-index + string.length($delimiter));
       } @else if $d-index == 1 {
-        $string: str-slice($string, 1, $d-index + str-length($delimiter));
+        $string: string.slice($string, 1, $d-index + string.length($delimiter));
       } @else {
-        $result: append($result, $string);
+        $result: list.append($result, $string);
         $exploding: false;
       }
     } @else {
-      $result: append($result, $string);
+      $result: list.append($result, $string);
       $exploding: false;
     }
   }
@@ -299,8 +317,8 @@ $typography-type-scale: (
 );
 
 @function typography-type-scale($level) {
-  @if map-has-key($typography-type-scale, $level) {
-    @return map-get($typography-type-scale, $level);
+  @if map.has-key($typography-type-scale, $level) {
+    @return map.get($typography-type-scale, $level);
   }
 
   @warn 'Unknown `#{$level}` in $typography-type-scale.';
@@ -317,8 +335,8 @@ $typography-type-scale-contrast: (
 );
 
 @function typography-type-scale-contrast($level) {
-  @if map-has-key($typography-type-scale-contrast, $level) {
-    @return map-get($typography-type-scale-contrast, $level);
+  @if map.has-key($typography-type-scale-contrast, $level) {
+    @return map.get($typography-type-scale-contrast, $level);
   }
 
   @warn 'Unknown `#{$level}` in $typography-type-scale-contrast.';
@@ -338,8 +356,8 @@ $typography-line-heights: (
 );
 
 @function typography-line-height($level) {
-  @if map-has-key($typography-line-heights, $level) {
-    @return map-get($typography-line-heights, $level);
+  @if map.has-key($typography-line-heights, $level) {
+    @return map.get($typography-line-heights, $level);
   }
 
   @warn 'Unknown `#{$level}` in $line-height.';
@@ -358,8 +376,8 @@ $typography-line-heights-contrast: (
 );
 
 @function typography-line-height-contrast($level) {
-  @if map-has-key($typography-line-heights-contrast, $level) {
-    @return map-get($typography-line-heights-contrast, $level);
+  @if map.has-key($typography-line-heights-contrast, $level) {
+    @return map.get($typography-line-heights-contrast, $level);
   }
 
   @warn 'Unknown `#{$level}` in $typography-line-heights-contrast.';
@@ -371,16 +389,16 @@ $typography-line-heights-contrast: (
 @mixin typography-got-rhythm($level: 0) {
   @include typography-interpolate(
     'font-size',
-    $size-content-width-min,
+    sizes.$size-content-width-min,
     typography-type-scale($level),
-    $size-content-width-max,
+    sizes.$size-content-width-max,
     typography-type-scale-contrast($level)
   );
   @include typography-interpolate(
     'line-height',
-    $size-content-width-min,
+    sizes.$size-content-width-min,
     typography-line-height($level),
-    $size-content-width-max,
+    sizes.$size-content-width-max,
     typography-line-height-contrast($level)
   );
 }
