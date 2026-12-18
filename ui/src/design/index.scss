@@ -1,9 +1,9 @@
-@import 'colors';
-@import 'durations';
-@import 'fonts';
-@import 'layers';
-@import 'sizes';
-@import 'typography';
+@forward 'colors';
+@forward 'durations';
+@forward 'fonts';
+@forward 'layers';
+@forward 'sizes';
+@forward 'typography';
 
 :export {
   // Any values that need to be accessible from JavaScript

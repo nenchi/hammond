@@ -19,7 +19,7 @@ export default {
 </template>
 
 <style lang="scss" module>
-@import '@design';
+@use '@design' as *;
 
 .loadingIcon {
   @extend %typography-xxlarge;
