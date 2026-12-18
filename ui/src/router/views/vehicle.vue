@@ -258,11 +258,12 @@ export default {
     formatFillupDate(date) {
       return parseAndFormatFillupDate(date, this.me.showFillupTime !== false)
     },
-    formatCurrency(number, currencyCode) {
+    // precision: price per litre has 3 decimals (1.849), amounts the currency's own
+    formatCurrency(number, currencyCode, precision) {
       if (!currencyCode) {
         currencyCode = this.me.currency
       }
-      return currencyFormtter.format(number, { code: currencyCode })
+      return currencyFormtter.format(number, precision === undefined ? { code: currencyCode } : { code: currencyCode, precision })
     },
     columnTdAttrs(row, column) {
       return null
@@ -433,11 +434,11 @@ export default {
           numeric
           sortable
         >
-          {{ `${formatCurrency(props.row.perUnitPrice, props.row.currency)}` }}
+          {{ `${formatCurrency(props.row.perUnitPrice, props.row.currency, 3)}` }}
         </b-table-column>
         <b-table-column v-if="isMobile" v-slot="props" field="totalAmount" label="Total" :td-attrs="hiddenDesktop" sortable numeric>
           {{ `${me.currency} ${props.row.totalAmount}` }} ({{ `${props.row.fuelQuantity} ${props.row.fuelUnitDetail.short}` }} @
-          {{ `${me.currency} ${props.row.perUnitPrice}` }})
+          {{ formatCurrency(props.row.perUnitPrice, props.row.currency, 3) }})
         </b-table-column>
         <b-table-column v-if="!isMobile" v-slot="props" field="totalAmount" label="Total" :td-attrs="hiddenMobile" sortable numeric>
           {{ `${formatCurrency(props.row.totalAmount, props.row.currency)}` }}

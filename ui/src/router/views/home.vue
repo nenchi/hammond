@@ -55,8 +55,8 @@ export default {
     formatFillupDate(date) {
       return parseAndFormatFillupDate(date, !this.me || this.me.showFillupTime !== false)
     },
-    formatCurrency(number) {
-      return currencyFormtter.format(number, { code: this.me.currency })
+    formatCurrency(number, precision) {
+      return currencyFormtter.format(number, precision === undefined ? { code: this.me.currency } : { code: this.me.currency, precision })
     },
   },
 }
@@ -135,7 +135,7 @@ export default {
                       {{ `${formatCurrency(vehicle.fillups[0].totalAmount)}` }} ({{
                         `${vehicle.fillups[0].fuelQuantity} ${vehicle.fillups[0].fuelUnitDetail.short}`
                       }}
-                      @ {{ `${formatCurrency(vehicle.fillups[0].perUnitPrice)}` }})</div
+                      @ {{ `${formatCurrency(vehicle.fillups[0].perUnitPrice, 3)}` }})</div
                     >
                   </div>
 
