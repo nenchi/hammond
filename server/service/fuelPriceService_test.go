@@ -628,3 +628,25 @@ func TestBuiltinSources(t *testing.T) {
 		t.Fatalf("own Slovenia profile replaces the built-in: %v", got)
 	}
 }
+
+// a detection with a position keeps the price of the station it was made at, at that moment
+func TestDetectionTakesStationPriceAtCreation(t *testing.T) {
+	setupDB(t)
+	u, v := mkUserVehicle(t, "", 43)
+	var calls int32
+	srv := fakeTankerkoenig(t, &calls)
+	defer srv.Close()
+	if err := UpdatePriceProfiles([]db.PriceProfile{{ID: "c1", Name: "My TK", Kind: "custom", URL: srv.URL + "/json", APIKey: "good-key"}}); err != nil {
+		t.Fatal(err)
+	}
+	db.DB.Model(&v).Updates(map[string]interface{}{"fuel_type": db.PETROL, "fuel_grade": "e5"})
+	lat, lng := 50.1, 8.75
+	res, err := CreateDetection(u.ID, v.ID, models.CreateDetectionRequest{OdoReading: 100, FuelQuantity: f32(30), Lat: &lat, Lng: &lng})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := res.Detection
+	if d.PerUnitPrice == nil || *d.PerUnitPrice != float32(1.769) || d.Station != "Freie Tankstelle, Hafen, 63067 Offenbach" {
+		t.Fatalf("want the station 300 m away (b, e5 1.769), got %q %v", d.Station, d.PerUnitPrice)
+	}
+}

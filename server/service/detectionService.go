@@ -110,6 +110,34 @@ func findMatchingFillup(vehicleID string, odo int, date time.Time) *db.Fillup {
 	return &fs[0]
 }
 
+// stationAt: the station you're standing at (≤ 300 m, like the form's auto-pick) and its price now, so the
+// fill-up gets the price of the moment it was detected, not of when the form is opened (prices change hourly).
+// ponytail: providers only know current prices; the detection's sender should report right after the fill-up
+func stationAt(userID string, v *db.Vehicle, lat, lng float64) (string, *float32) {
+	res, err := NearbyStations(userID, v, lat, lng, 1, "")
+	if err != nil { // no profile, electric, provider down: the form looks it up later
+		return "", nil
+	}
+	var best *Station
+	for i, st := range res.Stations {
+		if st.Price != nil && st.Dist <= 0.3 && (best == nil || st.Dist < best.Dist) {
+			best = &res.Stations[i]
+		}
+	}
+	if best == nil {
+		return "", nil
+	}
+	name := best.Brand
+	if name == "" {
+		name = best.Name
+	}
+	if best.Address != "" {
+		name += ", " + best.Address
+	}
+	p := float32(*best.Price)
+	return name, &p
+}
+
 func round1(f float32) float32 { return float32(math.Round(float64(f)*10) / 10) }
 
 func CreateDetection(userID, vehicleID string, req models.CreateDetectionRequest) (*DetectionResult, error) {
@@ -161,6 +189,10 @@ func CreateDetection(userID, vehicleID string, req models.CreateDetectionRequest
 		d.Uncertain = true
 		d.UncertainNote = fmt.Sprintf("the last fuel reading before was %d km before this fill-up, so more was probably added",
 			d.OdoReading-*req.OdoAtBefore)
+	}
+
+	if d.PerUnitPrice == nil && d.Lat != nil && d.Lng != nil {
+		d.Station, d.PerUnitPrice = stationAt(userID, vehicle, *d.Lat, *d.Lng)
 	}
 
 	res := &DetectionResult{Detection: &d, Result: "pending"}

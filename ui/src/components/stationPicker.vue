@@ -221,7 +221,7 @@ export default {
           this.heading = heading
           this.drawStations()
           const here = data.stations.filter((st) => st.price && st.dist <= 0.3).sort((a, b) => a.dist - b.dist)[0]
-          if (autoPick && here) return this.pick(here)
+          if (autoPick && here) return this.pick(here, undefined, true)
           if (!data.stations.length)
             this.error =
               (data.country ? data.country + ': n' : 'N') +
@@ -296,9 +296,10 @@ export default {
         })
     },
     // tapping the station takes its preferred grade; tapping a price takes that grade
-    pick(st, grade) {
+    pick(st, grade, auto = false) {
       grade = grade || st.grade
       this.$emit('pick', {
+        auto,
         name: [st.brand || st.name, st.address].filter(Boolean).join(', '),
         price: grade ? st.prices[grade] : null,
         grade: grade ? this.label(grade) : '',
