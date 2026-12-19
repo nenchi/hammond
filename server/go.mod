@@ -4,8 +4,8 @@ go 1.27
 
 require (
 	github.com/eclipse/paho.mqtt.golang v1.5.2
-	github.com/gin-contrib/location/v2 v2.0.5
-	github.com/gin-contrib/static v1.1.10
+	github.com/gin-contrib/location/v2 v2.0.6
+	github.com/gin-contrib/static v1.1.11
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/golang-jwt/jwt/v5 v5.4.0
