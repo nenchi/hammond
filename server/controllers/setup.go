@@ -24,8 +24,13 @@ func appInitialized(c *gin.Context) {
 	if err != nil {
 		message = err.Error()
 	}
-	c.JSON(http.StatusOK, gin.H{"initialized": !canInitialize, "message": message, "oidc": OIDCName(),
-		"oidcAuto": OIDCName() != "" && os.Getenv("OIDC_AUTO_LOGIN") == "true"})
+	// login page buttons only when they can work: an OIDC-linked user, a passkey for this address
+	oidc := ""
+	if OIDCName() != "" && exists(&db.User{}, "oidc_sub <> ''") {
+		oidc = OIDCName()
+	}
+	c.JSON(http.StatusOK, gin.H{"initialized": !canInitialize, "message": message, "oidc": oidc,
+		"oidcAuto": oidc != "" && os.Getenv("OIDC_AUTO_LOGIN") == "true", "passkey": exists(&db.Passkey{}, "rp_id = ?", rpID(c))})
 }
 
 func canMigrate(c *gin.Context) {
