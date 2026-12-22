@@ -81,7 +81,7 @@ const totp = async (secret, step) => {
 
 describe('2FA login', () => {
   it('asks for the code in a second step with only the code field', () => {
-    const user = { email: 'twofa@example.com', password: 'twofa-password1' }
+    const user = { email: `twofa-${Date.now()}@example.com`, password: 'twofa-password1' } // new user per attempt (retries)
     cy.request('POST', '/api/login', { email: 'admin@example.com', password: 'smoke-test-pass' }).then(({ body }) =>
       cy.request({ method: 'POST', url: '/api/register', headers: { Authorization: body.token }, body: { name: '2FA', ...user } }))
     cy.request('POST', '/api/login', user).then(({ body }) => {
