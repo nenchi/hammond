@@ -1,6 +1,7 @@
 // Passkeys in a real browser: Chrome's virtual authenticator (DevTools protocol) stands in for the phone /
 // fingerprint. Checks the browser half (base64url, challenge, getPublicKey) that the Go test can't see.
-// localhost, not 127.0.0.1: an IP address can't be a passkey's RP ID.
+// localhost, not 127.0.0.1: an IP address can't be a passkey's RP ID. transport usb: Chrome has its own
+// "internal" authenticator and allows only one.
 const email = 'admin@example.com'
 const password = 'smoke-test-pass'
 const cdp = (command, params = {}) => Cypress.automation('remote:debugger:protocol', { command, params })
@@ -15,7 +16,7 @@ describe('passkeys', { baseUrl: 'http://localhost:3000' }, () => {
     cy.wrap(
       cdp('WebAuthn.enable').then(() =>
         cdp('WebAuthn.addVirtualAuthenticator', {
-          options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true,
+          options: { protocol: 'ctap2', transport: 'usb', hasResidentKey: true, hasUserVerification: true,
                      isUserVerified: true, automaticPresenceSimulation: true },
         })
       )
