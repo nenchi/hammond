@@ -98,7 +98,7 @@ export default {
       <p>Add this key in your authenticator app (Vaultwarden, Aegis, …), or <a :href="setup.uri">open it in the app</a>:</p>
       <p class="my-2"><code style="word-break: break-all">{{ setup.secret }}</code></p>
       <b-field label="Code from the app">
-        <b-input v-model="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></b-input>
+        <div class="control"><input v-model="code" class="input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" /></div>
         <p class="control"><b-button type="is-primary" :disabled="busy" @click="enableTotp">Turn on</b-button></p>
       </b-field>
     </template>

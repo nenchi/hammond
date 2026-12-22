@@ -338,6 +338,7 @@ Although personally I feel that using the docker container is the best way of us
 | OIDC_ISSUER | Single sign-on (Authentik, Keycloak, …): the provider's issuer URL, e.g. `https://auth.example.com/application/o/hammond/`. With `OIDC_CLIENT_ID` set, the login page gets a "Log in with …" button. Register the redirect URI `https://<your host>/api/auth/oidc/callback` (confidential client). Each user links their provider account once in **Settings → Login security**; no accounts are created, no matching by email. | (empty = off) |
 | OIDC_CLIENT_ID / OIDC_CLIENT_SECRET | Client of that provider | (empty) |
 | OIDC_NAME | Button label | `SSO` |
+| OIDC_AUTO_LOGIN | `true`: the login page goes straight to the provider (logged in there = logged in here, no click). `/login?local=1` still shows the password form. | `false` |
 
 ### Setup
 

@@ -29,6 +29,10 @@ export default {
     oidcName() {
       return (store.state.auth.initialized && store.state.auth.initialized.oidc) || ''
     },
+    // only when a passkey exists for this address (from /api/system/status)
+    showPasskey() {
+      return this.passkeys && !!(store.state.auth.initialized && store.state.auth.initialized.passkey)
+    },
     placeholders() {
       return process.env.NODE_ENV === 'production'
         ? {}
@@ -39,8 +43,16 @@ export default {
     },
   },
   mounted() {
+    const hash = window.location.hash // read before the OIDC return below clears it
+    // OIDC_AUTO_LOGIN: straight to the provider (already logged in there = no prompt); not after an OIDC error,
+    // and /login?local=1 shows the password form. Fresh status: buttons for a passkey/link added since the app loaded.
+    store.dispatch('auth/systemInitialized').then((status) => {
+      const q = this.$route.query
+      if (status.oidcAuto && !hash.startsWith('#oidc=') && !q.oidcError && !q.local) {
+        window.location.replace('/api/auth/oidc/login')
+      }
+    })
     // back from the OIDC provider: the server put the login (same as /api/login returns) in the fragment
-    const hash = window.location.hash
     if (hash.startsWith('#oidc=')) {
       window.history.replaceState(null, '', window.location.pathname) // tokens out of the address bar/history
       const user = JSON.parse(decodeURIComponent(hash.slice('#oidc='.length)))
@@ -91,14 +103,16 @@ export default {
       })
         .then(() => this.loggedIn())
         .catch((error) => {
-          if (error.response?.data?.twoFactor) {
+          this.tryingToLogIn = false
+          // password right, 2FA on: step 2 shows only the code field (password managers fill it there)
+          if (error.response?.status === 401 && error.response?.data?.twoFactor) {
             this.twoFactor = true
             this.$nextTick(() => this.$refs.code && this.$refs.code.focus())
+            return
           }
           if (error.response?.data?.errors?.login) {
             this.errorMessage = error.response.data.errors.login
           }
-          this.tryingToLogIn = false
           this.authError = error
         })
     },
@@ -109,21 +123,24 @@ export default {
 <template>
   <Layout>
     <form @submit.prevent="tryToLogIn">
-      <b-field label="Email"> <b-input v-model="username" tag="b-input" name="username" type="email" :placeholder="placeholders.username"/></b-field>
-      <b-field label="Password">
-        <b-input v-model="password" tag="b-input" name="password" type="password" :placeholder="placeholders.password" />
+      <template v-if="!twoFactor">
+        <b-field label="Email"> <b-input v-model="username" tag="b-input" name="username" type="email" :placeholder="placeholders.username"/></b-field>
+        <b-field label="Password">
+          <b-input v-model="password" tag="b-input" name="password" type="password" :placeholder="placeholders.password" />
+        </b-field>
+      </template>
+      <b-field v-else label="Code from your authenticator app">
+        <!-- plain input: b-input overwrites autocomplete with "on"; one-time-code lets Vaultwarden/Bitwarden fill it -->
+        <div class="control"><input ref="code" v-model="code" class="input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" /></div>
       </b-field>
-      <b-field v-if="twoFactor" label="Code from your authenticator app">
-        <b-input ref="code" v-model="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
-      </b-field>
-      <b-button tag="input" native-type="submit" :disabled="tryingToLogIn" type="is-primary">
-        <BaseIcon v-if="tryingToLogIn" name="sync" spin />
-        <span v-else>
-          Log in
-        </span>
-      </b-button>
-      <b-button v-if="passkeys" class="ml-2" @click="passkeyLogIn">Log in with passkey</b-button>
-      <a v-if="oidcName" href="/api/auth/oidc/login" class="button is-link ml-2">Log in with {{ oidcName }}</a>
+      <div class="buttons">
+        <b-button tag="input" native-type="submit" :disabled="tryingToLogIn" type="is-primary" :value="twoFactor ? 'Verify' : 'Log in'" />
+        <template v-if="!twoFactor">
+          <b-button v-if="showPasskey" type="is-primary" @click="passkeyLogIn">Log in with passkey</b-button>
+          <a v-if="oidcName" href="/api/auth/oidc/login" class="button is-primary">Log in with {{ oidcName }}</a>
+        </template>
+        <b-button v-else @click="twoFactor = false; code = ''; authError = null">Back</b-button>
+      </div>
       <p v-if="authError"> There was an error logging in to your account. {{ errorMessage }} </p>
     </form>
   </Layout>
