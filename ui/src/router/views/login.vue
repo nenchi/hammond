@@ -130,7 +130,8 @@ export default {
         </b-field>
       </template>
       <b-field v-else label="Code from your authenticator app">
-        <b-input ref="code" v-model="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+        <!-- plain input: b-input overwrites autocomplete with "on"; one-time-code lets Vaultwarden/Bitwarden fill it -->
+        <div class="control"><input ref="code" v-model="code" class="input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" /></div>
       </b-field>
       <div class="buttons">
         <b-button tag="input" native-type="submit" :disabled="tryingToLogIn" type="is-primary" :value="twoFactor ? 'Verify' : 'Log in'" />

@@ -49,7 +49,7 @@ describe('passkeys', { baseUrl: 'http://localhost:3000' }, () => {
 })
 
 describe('login page with OIDC_AUTO_LOGIN', () => {
-  const status = (req) => req.reply((res) => { res.body = { ...res.body, oidc: 'Authentik', oidcAuto: true } })
+  const status = (req) => req.continue((res) => { res.body = { ...res.body, oidc: 'Authentik', oidcAuto: true } })
 
   it('goes straight to the provider; ?local=1 keeps the password form', () => {
     cy.intercept('GET', '/api/system/status', status)
