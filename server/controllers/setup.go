@@ -23,7 +23,7 @@ func appInitialized(c *gin.Context) {
 	if err != nil {
 		message = err.Error()
 	}
-	c.JSON(http.StatusOK, gin.H{"initialized": !canInitialize, "message": message})
+	c.JSON(http.StatusOK, gin.H{"initialized": !canInitialize, "message": message, "oidc": OIDCName()})
 }
 
 func canMigrate(c *gin.Context) {

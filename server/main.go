@@ -45,6 +45,7 @@ func main() {
 	router.Static("/assets/", dataPath)
 
 	controllers.RegisterAnonController(router)
+	controllers.RegisterOIDCController(router) // login via Authentik etc., only when OIDC_* is set
 	controllers.RegisterAnonMasterConroller(router)
 	controllers.RegisterSetupController(router)
 

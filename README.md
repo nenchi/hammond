@@ -326,6 +326,9 @@ Although personally I feel that using the docker container is the best way of us
 | JWT_SECRET | The secret used to sign the JWT token. Optional. If unset, a random secret is generated once and stored in `/config/jwt_secret`| A super strong secret that needs to be changed | 
 | PORT | Change the internal port of the application. If you change this you might have to change your docker configuration as well | (empty) |
 | ROUTING_URL | OSRM route service for trips entered by hand (road route, distance, time). Your own OSRM: `http://osrm:5000/route/v1/driving`; empty = straight lines | `https://router.project-osrm.org/route/v1/driving` |
+| OIDC_ISSUER | Single sign-on (Authentik, Keycloak, …): the provider's issuer URL, e.g. `https://auth.example.com/application/o/hammond/`. With `OIDC_CLIENT_ID` set, the login page gets a "Log in with …" button. Register the redirect URI `https://<your host>/api/auth/oidc/callback` (confidential client). Users are matched by **email** to existing Hammond users; none are created. 2FA/passkeys are the provider's. | (empty = off) |
+| OIDC_CLIENT_ID / OIDC_CLIENT_SECRET | Client of that provider | (empty) |
+| OIDC_NAME | Button label | `SSO` |
 
 ### Setup
 
