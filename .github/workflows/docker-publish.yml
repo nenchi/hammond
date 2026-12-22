@@ -130,7 +130,9 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=raw,value=${{ needs.release.outputs.version }},enable=${{ needs.release.outputs.version != '' }}
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
+            # "Run workflow" on a branch: test image :<branch> only, never latest, no release
+            type=ref,event=branch,enable=${{ github.ref != 'refs/heads/main' }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4

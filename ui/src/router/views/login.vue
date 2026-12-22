@@ -20,6 +20,10 @@ export default {
     }
   },
   computed: {
+    // button label when the server has OIDC_* set (from /api/system/status), else ''
+    oidcName() {
+      return (store.state.auth.initialized && store.state.auth.initialized.oidc) || ''
+    },
     placeholders() {
       return process.env.NODE_ENV === 'production'
         ? {}
@@ -30,7 +34,19 @@ export default {
     },
   },
   mounted() {
-    // console.log(process.env.API_BASE_URL)
+    // back from the OIDC provider: the server put the login (same as /api/login returns) in the fragment
+    const hash = window.location.hash
+    if (hash.startsWith('#oidc=')) {
+      window.history.replaceState(null, '', window.location.pathname) // tokens out of the address bar/history
+      const user = JSON.parse(decodeURIComponent(hash.slice('#oidc='.length)))
+      store.commit('auth/SET_CURRENT_USER', user)
+      store.dispatch('vehicles/fetchMasters')
+      store.dispatch('users/me').then(() => this.$router.push({ name: 'home' }))
+    }
+    if (this.$route.query.oidcError) {
+      this.authError = true
+      this.errorMessage = this.$route.query.oidcError
+    }
   },
   methods: {
     ...authMethods,
@@ -77,6 +93,7 @@ export default {
           Log in
         </span>
       </b-button>
+      <a v-if="oidcName" href="/api/auth/oidc/login" class="button is-link ml-2">Log in with {{ oidcName }}</a>
       <p v-if="authError"> There was an error logging in to your account. {{ errorMessage }} </p>
     </form>
   </Layout>
