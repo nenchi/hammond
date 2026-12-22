@@ -20,6 +20,11 @@ type User struct {
 	Name         string       `json:"name"`
 	Vehicles     []Vehicle    `gorm:"many2many:user_vehicles;" json:"vehicles"`
 	IsDisabled   bool         `json:"isDisabled"`
+	// login security (Settings → Login security): authenticator app (TOTP) and the linked OIDC user
+	TotpSecret   string `json:"-"` // base32; set at setup, used once TotpEnabled
+	TotpEnabled  bool   `json:"totpEnabled"`
+	TotpLastStep int64  `json:"-"` // last accepted 30 s step: a code works only once
+	OidcSub      string `gorm:"index" json:"-"`
 	// "auto" (follow the device), "light" or "dark"; empty = auto
 	Theme string `json:"theme"`
 	// pre-fill new fill-ups with the vehicle's last price and station
@@ -501,4 +506,16 @@ func (v *Vehicle) AfterFind(tx *gorm.DB) error {
 		v.PhotoURL = PhotoPath + v.PhotoToken
 	}
 	return nil
+}
+
+// Passkey: a WebAuthn credential for passwordless login. Bound to the address it was added on (RPID).
+type Passkey struct {
+	Base
+	UserID     string     `gorm:"index" json:"-"`
+	Name       string     `json:"name"`
+	RPID       string     `json:"rpId"`
+	CredID     string     `gorm:"uniqueIndex" json:"-"` // base64url
+	PublicKey  []byte     `json:"-"`                    // SubjectPublicKeyInfo (DER), from the browser's getPublicKey()
+	SignCount  uint32     `json:"-"`
+	LastUsedAt *time.Time `json:"lastUsedAt"`
 }

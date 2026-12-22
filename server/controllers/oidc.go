@@ -1,7 +1,8 @@
 package controllers
 
-// OIDC login (Authentik, Keycloak, ...): authorization code + PKCE. The provider's user is matched to an
-// existing Hammond user by email; no accounts are created. 2FA/passkeys are the provider's job.
+// OIDC login (Authentik, Keycloak, ...): authorization code + PKCE. Only for users who linked their provider
+// account in Settings → Login security (stores the provider's "sub"); no accounts are created, no matching by
+// email (a provider user could change their own email). 2FA/passkeys at the provider are the provider's job.
 //
 // Config (env): OIDC_ISSUER (e.g. https://auth.example.com/application/o/hammond/), OIDC_CLIENT_ID,
 // OIDC_CLIENT_SECRET, OIDC_NAME (button label, default "SSO"). Redirect URI to register at the provider:
@@ -106,6 +107,11 @@ func oidcFail(c *gin.Context, msg string) {
 	c.Redirect(http.StatusFound, "/login?oidcError="+url.QueryEscape(msg))
 }
 
+func oidcState(cookie string) (state, verifier, link string) {
+	p := strings.Split(cookie+"..", ".")
+	return p[0], p[1], p[2]
+}
+
 func oidcLogin(c *gin.Context) {
 	if OIDCName() == "" {
 		c.JSON(http.StatusNotFound, gin.H{"error": "OIDC login is not configured"})
@@ -118,13 +124,14 @@ func oidcLogin(c *gin.Context) {
 	}
 	state, verifier := oidcRandom(), oidcRandom()
 	c.SetSameSite(http.SameSiteLaxMode) // the provider's redirect back is a top-level GET: Lax still sends it
-	c.SetCookie(oidcCookie, state+"."+verifier, 600, oidcCookiePath, "", true, true)
+	// link=<token from POST /api/me/oidc/link>: link this provider user to the logged-in Hammond user
+	c.SetCookie(oidcCookie, state+"."+verifier+"."+c.Query("link"), 600, oidcCookiePath, "", true, true)
 	sum := sha256.Sum256([]byte(verifier))
 	q := url.Values{
 		"response_type":         {"code"},
 		"client_id":             {os.Getenv("OIDC_CLIENT_ID")},
 		"redirect_uri":          {oidcRedirectURI(c)},
-		"scope":                 {"openid email profile"},
+		"scope":                 {"openid profile"},
 		"state":                 {state},
 		"code_challenge":        {base64.RawURLEncoding.EncodeToString(sum[:])},
 		"code_challenge_method": {"S256"},
@@ -135,8 +142,8 @@ func oidcLogin(c *gin.Context) {
 func oidcCallback(c *gin.Context) {
 	cookie, _ := c.Cookie(oidcCookie)
 	c.SetCookie(oidcCookie, "", -1, oidcCookiePath, "", true, true) // one use only
-	state, verifier, ok := strings.Cut(cookie, ".")
-	if !ok || state == "" || c.Query("state") != state {
+	state, verifier, link := oidcState(cookie)
+	if state == "" || verifier == "" || c.Query("state") != state {
 		oidcFail(c, "the login took too long or came from somewhere else, please try again")
 		return
 	}
@@ -167,20 +174,27 @@ func oidcCallback(c *gin.Context) {
 		return
 	}
 	var info struct {
-		Email string `json:"email"`
+		Sub string `json:"sub"`
 	}
-	if err := oidcGetJSON(ep.Userinfo, tok.AccessToken, &info); err != nil {
+	if err := oidcGetJSON(ep.Userinfo, tok.AccessToken, &info); err != nil || info.Sub == "" {
 		oidcFail(c, "login provider: no user info")
 		return
 	}
-	email := strings.ToLower(strings.TrimSpace(info.Email))
-	if email == "" { // an empty Email in FindOneUser would match any user
-		oidcFail(c, "the login provider sent no email address")
+	if link != "" {
+		userID, ok := pendingTake(link, "oidc-link")
+		var n int64
+		db.DB.Model(&db.User{}).Where("oidc_sub = ? AND id <> ?", info.Sub, userID).Count(&n)
+		if !ok || n > 0 {
+			oidcFail(c, "linking failed: expired, or this login is already linked to another Hammond user")
+			return
+		}
+		db.DB.Model(&db.User{}).Where("id = ?", userID).Update("oidc_sub", info.Sub)
+		c.Redirect(http.StatusFound, "/settings?oidcLinked=1")
 		return
 	}
-	user, err := db.FindOneUser(&db.User{Email: email})
-	if err != nil {
-		oidcFail(c, "no Hammond user with the email "+email)
+	var user db.User
+	if db.DB.First(&user, "oidc_sub = ?", info.Sub).Error != nil {
+		oidcFail(c, "this login is not linked to a Hammond user: log in with your password, then link it in Settings")
 		return
 	}
 	if user.IsDisabled {

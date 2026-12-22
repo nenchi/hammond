@@ -36,10 +36,11 @@ export const actions = {
     dispatch('validate')
   },
 
-  logIn({ commit, dispatch, getters }, { username, password } = {}) {
+  // code: authenticator app, when the first try answered { twoFactor: true }
+  logIn({ commit, dispatch, getters }, { username, password, code } = {}) {
     if (getters.loggedIn) return dispatch('validate')
 
-    return axios.post('/api/login', { email: username, password }).then((response) => {
+    return axios.post('/api/login', { email: username, password, code }).then((response) => {
       const user = response.data
       commit('SET_CURRENT_USER', user)
       dispatch('vehicles/fetchMasters', null, { root: true })

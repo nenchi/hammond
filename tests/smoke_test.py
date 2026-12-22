@@ -719,4 +719,29 @@ check("refresh token", s == 200 and ref.get("token"), (s, ref))
 s, _ = call("POST", "/api/refresh", {"refreshToken": "garbage"}, token=tok)
 check("garbage refresh token is 401 (no crash)", s == 401, s)
 
+# ---- login security: 2FA (authenticator app) on a user of its own, so the admin login above stays as is ----
+def totp(secret, step):
+    h = hmac.new(base64.b32decode(secret + "=" * (-len(secret) % 8)), step.to_bytes(8, "big"), hashlib.sha1).digest()
+    o = h[-1] & 15
+    return "%06d" % ((int.from_bytes(h[o:o + 4], "big") & 0x7FFFFFFF) % 1000000)
+
+
+s, _ = call("POST", "/api/register", {"name": "Totp", "email": "totp@example.com", "password": "totp-password1"}, token=tok)
+s, tl = call("POST", "/api/login", {"email": "totp@example.com", "password": "totp-password1"})
+ttok = tl["token"]
+s, _ = call("POST", "/api/me/2fa/setup", {"password": "wrong"}, token=ttok)
+check("2fa: setup needs the password", s == 403, s)
+s, st = call("POST", "/api/me/2fa/setup", {"password": "totp-password1"}, token=ttok)
+step = int(time.time()) // 30
+s2, _ = call("POST", "/api/me/2fa/enable", {"code": totp(st["secret"], step)}, token=ttok)
+check("2fa: turned on with a code from the app", s == 200 and s2 == 200 and st["uri"].startswith("otpauth://totp/"), (s, s2, st))
+s, r = call("POST", "/api/login", {"email": "totp@example.com", "password": "totp-password1"})
+check("2fa: password alone asks for the code", s == 401 and '"twoFactor": true' in r.replace('":true', '": true'), (s, r))
+s, r = call("POST", "/api/login", {"email": "totp@example.com", "password": "totp-password1", "code": totp(st["secret"], step + 1)})
+check("2fa: password + code logs in", s == 200 and r.get("token"), (s, r))
+s, sec = call("GET", "/api/me/security", token=ttok)
+check("2fa: shown as on in the settings", s == 200 and sec["totpEnabled"] is True and sec["passkeys"] == [], (s, sec))
+s, r = call("POST", "/api/auth/passkey/login", {"id": "x", "clientDataJSON": "e30", "authenticatorData": "", "signature": ""})
+check("passkey: a made-up login is refused", s == 403, (s, r))
+
 print("all smoke tests passed")

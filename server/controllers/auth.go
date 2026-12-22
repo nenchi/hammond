@@ -130,6 +130,16 @@ func userLogin(c *gin.Context) {
 		c.JSON(http.StatusForbidden, common.NewError("login", errors.New("your user has been disabled by the admin. Please contact them to get it re-enabled")))
 		return
 	}
+	if user.TotpEnabled { // the password was right: now the authenticator app (a passkey login skips this)
+		if loginRequest.Code == "" {
+			c.JSON(http.StatusUnauthorized, gin.H{"twoFactor": true, "errors": gin.H{"login": "enter the code from your authenticator app"}})
+			return
+		}
+		if !totpCheck(&user, loginRequest.Code) {
+			c.JSON(http.StatusForbidden, gin.H{"twoFactor": true, "errors": gin.H{"login": "wrong code"}})
+			return
+		}
+	}
 	UpdateContextUserModel(c, user.ID)
 	token, refreshToken := common.GenToken(user.ID, user.Role)
 	response := models.LoginResponse{

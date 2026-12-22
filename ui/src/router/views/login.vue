@@ -3,6 +3,8 @@ import Layout from '@layouts/main.vue'
 import { authMethods } from '@state/helpers'
 import appConfig from '@src/app.config'
 import store from '@state/store'
+import axios from 'axios'
+import { passkeysSupported, getPasskey } from '@utils/passkey'
 
 export default {
   page: {
@@ -14,6 +16,9 @@ export default {
     return {
       username: '',
       password: '',
+      code: '',
+      twoFactor: false, // the password was right, the server wants the authenticator code
+      passkeys: passkeysSupported(),
       authError: null,
       tryingToLogIn: false,
       errorMessage: '',
@@ -50,6 +55,28 @@ export default {
   },
   methods: {
     ...authMethods,
+    // Redirect to the originally requested page, or to the home page
+    loggedIn() {
+      this.tryingToLogIn = false
+      store.dispatch('users/me').then(() => {
+        this.$router.push(this.$route.query.redirectFrom || { name: 'home' })
+      })
+    },
+    // passwordless: the passkey verifies the user (PIN, fingerprint, face), no 2FA code
+    async passkeyLogIn() {
+      this.authError = null
+      this.errorMessage = ''
+      try {
+        const { data: options } = await axios.post('/api/auth/passkey/options')
+        const { data: user } = await axios.post('/api/auth/passkey/login', await getPasskey(options))
+        store.commit('auth/SET_CURRENT_USER', user)
+        store.dispatch('vehicles/fetchMasters')
+        this.loggedIn()
+      } catch (error) {
+        this.authError = error
+        this.errorMessage = error.response?.data?.errors?.login || (error.name === 'NotAllowedError' ? 'cancelled' : error.message)
+      }
+    },
     // Try to log the user in with the username
     // and password they provided.
     tryToLogIn() {
@@ -60,16 +87,15 @@ export default {
       return this.logIn({
         username: this.username,
         password: this.password,
+        code: this.code,
       })
-        .then((token) => {
-          this.tryingToLogIn = false
-          store.dispatch('users/me').then((data) => {
-            this.$router.push(this.$route.query.redirectFrom || { name: 'home' })
-          })
-          // Redirect to the originally requested page, or to the home page
-        })
+        .then(() => this.loggedIn())
         .catch((error) => {
-          if (error.response.data?.errors?.login) {
+          if (error.response?.data?.twoFactor) {
+            this.twoFactor = true
+            this.$nextTick(() => this.$refs.code && this.$refs.code.focus())
+          }
+          if (error.response?.data?.errors?.login) {
             this.errorMessage = error.response.data.errors.login
           }
           this.tryingToLogIn = false
@@ -87,12 +113,16 @@ export default {
       <b-field label="Password">
         <b-input v-model="password" tag="b-input" name="password" type="password" :placeholder="placeholders.password" />
       </b-field>
+      <b-field v-if="twoFactor" label="Code from your authenticator app">
+        <b-input ref="code" v-model="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+      </b-field>
       <b-button tag="input" native-type="submit" :disabled="tryingToLogIn" type="is-primary">
         <BaseIcon v-if="tryingToLogIn" name="sync" spin />
         <span v-else>
           Log in
         </span>
       </b-button>
+      <b-button v-if="passkeys" class="ml-2" @click="passkeyLogIn">Log in with passkey</b-button>
       <a v-if="oidcName" href="/api/auth/oidc/login" class="button is-link ml-2">Log in with {{ oidcName }}</a>
       <p v-if="authError"> There was an error logging in to your account. {{ errorMessage }} </p>
     </form>
