@@ -48,6 +48,13 @@ export default {
       store.dispatch('vehicles/fetchMasters')
       store.dispatch('users/me').then(() => this.$router.push({ name: 'home' }))
     }
+    // OIDC_AUTO_LOGIN: straight to the provider (already logged in there = no prompt); not after an OIDC error,
+    // and /login?local=1 shows the password form
+    const status = store.state.auth.initialized
+    if (!hash.startsWith('#oidc=') && status && status.oidcAuto && !this.$route.query.oidcError && !this.$route.query.local) {
+      window.location.replace('/api/auth/oidc/login')
+      return
+    }
     if (this.$route.query.oidcError) {
       this.authError = true
       this.errorMessage = this.$route.query.oidcError

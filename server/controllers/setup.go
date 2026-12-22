@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"os"
 	"fmt"
 	"net/http"
 
@@ -23,7 +24,8 @@ func appInitialized(c *gin.Context) {
 	if err != nil {
 		message = err.Error()
 	}
-	c.JSON(http.StatusOK, gin.H{"initialized": !canInitialize, "message": message, "oidc": OIDCName()})
+	c.JSON(http.StatusOK, gin.H{"initialized": !canInitialize, "message": message, "oidc": OIDCName(),
+		"oidcAuto": OIDCName() != "" && os.Getenv("OIDC_AUTO_LOGIN") == "true"})
 }
 
 func canMigrate(c *gin.Context) {

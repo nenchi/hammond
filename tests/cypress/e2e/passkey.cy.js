@@ -47,3 +47,20 @@ describe('passkeys', { baseUrl: 'http://localhost:3000' }, () => {
     cy.location('pathname').should('eq', '/')
   })
 })
+
+describe('login page with OIDC_AUTO_LOGIN', () => {
+  const status = (req) => req.reply((res) => { res.body = { ...res.body, oidc: 'Authentik', oidcAuto: true } })
+
+  it('goes straight to the provider; ?local=1 keeps the password form', () => {
+    cy.intercept('GET', '/api/system/status', status)
+    cy.intercept('GET', '/api/auth/oidc/login', { statusCode: 200, body: 'provider' }).as('oidc')
+    cy.visit('/login')
+    cy.wait('@oidc')
+    cy.location('pathname').should('eq', '/api/auth/oidc/login')
+
+    cy.intercept('GET', '/api/system/status', status)
+    cy.visit('/login?local=1')
+    cy.get('input[name=password]').should('be.visible')
+    cy.contains('a', 'Log in with Authentik')
+  })
+})
