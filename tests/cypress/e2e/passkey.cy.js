@@ -30,12 +30,19 @@ describe('passkeys', { baseUrl: 'http://localhost:3000' }, () => {
     cy.get('form input[type=submit]').click()
     cy.location('pathname').should('eq', '/')
     cy.visit('/settings')
+    cy.intercept('POST', '/api/me/passkeys/options').as('options')
     cy.intercept('POST', '/api/me/passkeys').as('add')
+    // a failure here shows its message in a toast: put it into the test error
+    cy.on('fail', (err) => {
+      err.message += ` | toast: ${Cypress.$('.toast').text() || '(none)'}`
+      throw err
+    })
     cy.contains('.box', 'Login security').within(() => {
       cy.get('input[type=password]').type(password, { log: false })
       cy.get('input[placeholder^="Name"]').type('Cypress key')
       cy.contains('button', 'Add for localhost').click()
     })
+    cy.wait('@options').its('response.statusCode').should('eq', 200)
     cy.wait('@add').its('response.statusCode').should('eq', 201)
     cy.contains('.box', 'Login security').should('contain', 'Cypress key')
 

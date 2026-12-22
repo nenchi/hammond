@@ -43,22 +43,22 @@ export default {
     },
   },
   mounted() {
-    store.dispatch('auth/systemInitialized') // fresh button flags (a passkey added or an account linked since the app loaded)
+    const hash = window.location.hash // read before the OIDC return below clears it
+    // OIDC_AUTO_LOGIN: straight to the provider (already logged in there = no prompt); not after an OIDC error,
+    // and /login?local=1 shows the password form. Fresh status: buttons for a passkey/link added since the app loaded.
+    store.dispatch('auth/systemInitialized').then((status) => {
+      const q = this.$route.query
+      if (status.oidcAuto && !hash.startsWith('#oidc=') && !q.oidcError && !q.local) {
+        window.location.replace('/api/auth/oidc/login')
+      }
+    })
     // back from the OIDC provider: the server put the login (same as /api/login returns) in the fragment
-    const hash = window.location.hash
     if (hash.startsWith('#oidc=')) {
       window.history.replaceState(null, '', window.location.pathname) // tokens out of the address bar/history
       const user = JSON.parse(decodeURIComponent(hash.slice('#oidc='.length)))
       store.commit('auth/SET_CURRENT_USER', user)
       store.dispatch('vehicles/fetchMasters')
       store.dispatch('users/me').then(() => this.$router.push({ name: 'home' }))
-    }
-    // OIDC_AUTO_LOGIN: straight to the provider (already logged in there = no prompt); not after an OIDC error,
-    // and /login?local=1 shows the password form
-    const status = store.state.auth.initialized
-    if (!hash.startsWith('#oidc=') && status && status.oidcAuto && !this.$route.query.oidcError && !this.$route.query.local) {
-      window.location.replace('/api/auth/oidc/login')
-      return
     }
     if (this.$route.query.oidcError) {
       this.authError = true
