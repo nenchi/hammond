@@ -46,6 +46,7 @@ func main() {
 
 	controllers.RegisterAnonController(router)
 	controllers.RegisterOIDCController(router) // login via Authentik etc., only when OIDC_* is set
+	controllers.RegisterSecurityAnonController(router) // passkey login
 	controllers.RegisterAnonMasterConroller(router)
 	controllers.RegisterSetupController(router)
 
@@ -66,6 +67,7 @@ func main() {
 	controllers.RegisterChargingController(router)
 	controllers.RegisterEvccController(router)
 	controllers.RegisterCarController(router)
+	controllers.RegisterSecurityController(router) // 2FA, passkeys, OIDC link
 
 	go assetEnv()
 	go intiCron()

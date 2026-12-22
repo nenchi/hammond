@@ -8,12 +8,13 @@ import PriceProfilesEditor from '@components/priceProfilesEditor.vue'
 import ConnectionsSettings from '@components/connectionsSettings.vue'
 import CarConnections from '@components/carConnections.vue'
 import NotificationSettings from '@components/notificationSettings.vue'
+import LoginSecurity from '@components/loginSecurity.vue'
 
 export default {
   page: {
     title: 'Settings',
   },
-  components: { Layout, PriceProfilesEditor, ConnectionsSettings, NotificationSettings, CarConnections },
+  components: { Layout, PriceProfilesEditor, ConnectionsSettings, NotificationSettings, CarConnections, LoginSecurity },
   props: {
     user: {
       type: Object,
@@ -296,6 +297,7 @@ export default {
             <b-button tag="input" native-type="submit" :disabled="!passwordValid" type="is-primary" value="Change Password" expanded> </b-button>
           </b-field>
         </form>
+        <LoginSecurity />
       </div>
     </div>
     <hr />

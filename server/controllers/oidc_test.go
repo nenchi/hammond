@@ -14,8 +14,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// fake provider: discovery, token (checks code, secret and PKCE presence), userinfo with the given email
-func fakeOIDC(t *testing.T, email string) *httptest.Server {
+// fake provider: discovery, token (checks code, secret and PKCE presence), userinfo with the given sub
+func fakeOIDC(t *testing.T, sub string) *httptest.Server {
 	t.Helper()
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -35,7 +35,7 @@ func fakeOIDC(t *testing.T, email string) *httptest.Server {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
-			json.NewEncoder(w).Encode(map[string]string{"email": email})
+			json.NewEncoder(w).Encode(map[string]string{"sub": sub, "email": "anyone@example.com"})
 		default:
 			http.NotFound(w, r)
 		}
@@ -44,7 +44,7 @@ func fakeOIDC(t *testing.T, email string) *httptest.Server {
 	return srv
 }
 
-func oidcSetup(t *testing.T, email string) *gin.Engine {
+func testDB(t *testing.T) db.User {
 	t.Helper()
 	t.Setenv("CONFIG", t.TempDir())
 	var err error
@@ -52,22 +52,30 @@ func oidcSetup(t *testing.T, email string) *gin.Engine {
 		t.Fatal(err)
 	}
 	db.Migrate()
-	db.DB.Create(&db.User{Email: "nenad@example.com", Name: "n", Role: db.ADMIN})
-	t.Setenv("OIDC_ISSUER", fakeOIDC(t, email).URL+"/o/")
+	u := db.User{Email: "nenad@example.com", Name: "n", Role: db.ADMIN}
+	u.SetPassword("secret-pass1")
+	db.DB.Create(&u)
+	return u
+}
+
+func oidcSetup(t *testing.T, sub string) (*gin.Engine, db.User) {
+	t.Helper()
+	u := testDB(t)
+	t.Setenv("OIDC_ISSUER", fakeOIDC(t, sub).URL+"/o/")
 	t.Setenv("OIDC_CLIENT_ID", "hammond")
 	t.Setenv("OIDC_CLIENT_SECRET", "s3cret")
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(location.Default())
 	RegisterOIDCController(r.Group("/api"))
-	return r
+	return r, u
 }
 
 // login → provider → callback; returns where the callback sends the browser
-func oidcRun(t *testing.T, r *gin.Engine, code string, forgeState bool) string {
+func oidcRun(t *testing.T, r *gin.Engine, link, code string, forgeState bool) string {
 	t.Helper()
 	w := httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/auth/oidc/login", nil))
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/auth/oidc/login?link="+link, nil))
 	auth, _ := url.Parse(w.Header().Get("Location"))
 	q := auth.Query()
 	if w.Code != http.StatusFound || q.Get("client_id") != "hammond" || q.Get("code_challenge_method") != "S256" ||
@@ -88,8 +96,17 @@ func oidcRun(t *testing.T, r *gin.Engine, code string, forgeState bool) string {
 }
 
 func TestOIDCLogin(t *testing.T) {
-	r := oidcSetup(t, "Nenad@Example.com") // email case differs: still the same user
-	loc := oidcRun(t, r, "good-code", false)
+	r, u := oidcSetup(t, "ak-sub-1")
+	if loc := oidcRun(t, r, "", "good-code", false); !strings.HasPrefix(loc, "/login?oidcError=") {
+		t.Fatalf("not linked yet → %s", loc) // no matching by email
+	}
+	if loc := oidcRun(t, r, "made-up-link", "good-code", false); !strings.HasPrefix(loc, "/login?oidcError=") {
+		t.Fatalf("unknown link token → %s", loc)
+	}
+	if loc := oidcRun(t, r, pendingPut("oidc-link", u.ID), "good-code", false); loc != "/settings?oidcLinked=1" {
+		t.Fatalf("link → %s", loc)
+	}
+	loc := oidcRun(t, r, "", "good-code", false)
 	if !strings.HasPrefix(loc, "/login#oidc=") {
 		t.Fatalf("good login → %s", loc)
 	}
@@ -99,9 +116,12 @@ func TestOIDCLogin(t *testing.T) {
 		t.Fatalf("login response: %s", raw)
 	}
 
+	other := db.User{Email: "other@example.com", Name: "o", Role: db.USER}
+	db.DB.Create(&other)
 	for name, run := range map[string]func() string{
-		"forged state": func() string { return oidcRun(t, r, "good-code", true) },
-		"bad code":     func() string { return oidcRun(t, r, "stolen-code", false) },
+		"forged state":            func() string { return oidcRun(t, r, "", "good-code", true) },
+		"bad code":                func() string { return oidcRun(t, r, "", "stolen-code", false) },
+		"sub already linked else": func() string { return oidcRun(t, r, pendingPut("oidc-link", other.ID), "good-code", false) },
 	} {
 		if loc := run(); !strings.HasPrefix(loc, "/login?oidcError=") {
 			t.Errorf("%s → %s", name, loc)
@@ -109,11 +129,11 @@ func TestOIDCLogin(t *testing.T) {
 	}
 }
 
-func TestOIDCUnknownOrEmptyEmail(t *testing.T) {
-	for _, email := range []string{"stranger@example.com", ""} {
-		if loc := oidcRun(t, oidcSetup(t, email), "good-code", false); !strings.HasPrefix(loc, "/login?oidcError=") {
-			t.Errorf("email %q → %s", email, loc)
-		}
+func TestOIDCEmptySub(t *testing.T) {
+	r, _ := oidcSetup(t, "")
+	db.DB.Model(&db.User{}).Where("1 = 1").Update("oidc_sub", "") // an empty sub must never match an unlinked user
+	if loc := oidcRun(t, r, "", "good-code", false); !strings.HasPrefix(loc, "/login?oidcError=") {
+		t.Errorf("empty sub → %s", loc)
 	}
 }
 

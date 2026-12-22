@@ -13,6 +13,7 @@ type LoginResponse struct {
 type LoginRequest struct {
 	Email    string `form:"email" json:"email" binding:"required,email"`
 	Password string `form:"password" json:"password" binding:"required,max=255"`
+	Code     string `form:"code" json:"code" binding:"max=10"` // authenticator app, when 2FA is on
 }
 
 type RegisterRequest struct {
