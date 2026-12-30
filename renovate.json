@@ -8,6 +8,8 @@
   ],
   "platformAutomerge": false,
   "dependencyDashboard": false,
+  "description": "Updates come on Tuesdays in one PR, merged once its tests are green: one patch release a week. Security alerts come at once.",
+  "schedule": ["* * * * 2"],
   "postUpdateOptions": [
     "gomodTidy",
     "gomodUpdateImportPaths"
@@ -15,6 +17,7 @@
   "lockFileMaintenance": {
     "description": "Weekly npm lock refresh (indirect deps): merged once the test is green, automatic release",
     "enabled": true,
+    "schedule": ["* * * * 2"],
     "automerge": true
   },
   "packageRules": [
