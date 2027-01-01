@@ -7,17 +7,17 @@
     "dependencies"
   ],
   "platformAutomerge": false,
-  "dependencyDashboard": false,
-  "description": "Updates come on Tuesdays in one PR, merged once its tests are green: one patch release a week. Security alerts come at once.",
-  "schedule": ["* * * * 2"],
+  "dependencyDashboard": {"enabled": false},
+  "description": "Updates come on Tuesdays in one PR (first Tuesday of the month: the npm lock refresh instead, Renovate can't put both in one PR), merged once its tests are green: one patch release a week. Security alerts come at once.",
+  "schedule": ["* * 8-31 * 2"],
   "postUpdateOptions": [
     "gomodTidy",
     "gomodUpdateImportPaths"
   ],
   "lockFileMaintenance": {
-    "description": "Weekly npm lock refresh (indirect deps): merged once the test is green, automatic release",
+    "description": "Monthly npm lock refresh (indirect deps): merged once the test is green, automatic release",
     "enabled": true,
-    "schedule": ["* * * * 2"],
+    "schedule": ["* * 1-7 * 2"],
     "automerge": true
   },
   "packageRules": [
@@ -132,7 +132,7 @@
       "automerge": true
     },
     {
-      "description": "Last, so it wins over the go toolchain / vue groups: all minor/patch/digest updates and the lock refresh in ONE PR, so one merge = one patch release instead of one per dependency. Majors stay separate PRs (by hand).",
+      "description": "Last, so it wins over the go toolchain / vue groups: all minor/patch/digest updates in ONE PR, so one merge = one patch release instead of one per dependency. Majors stay separate PRs (by hand).",
       "matchUpdateTypes": [
         "minor",
         "patch",
