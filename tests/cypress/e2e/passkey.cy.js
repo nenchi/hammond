@@ -13,8 +13,10 @@ describe('passkeys', { baseUrl: 'http://localhost:3000' }, () => {
         cy.request('POST', '/api/auth/initialize', { name: 'Admin', email, password, currency: 'EUR', distanceUnit: 1 })
       }
     })
+    // Cypress runs this twice (127.0.0.1 -> localhost reloads the runner): disable first drops the earlier key. With two,
+    // both make a passkey, the server knows one, and the login fails with 403 when the other one answers
     cy.wrap(
-      cdp('WebAuthn.enable').then(() =>
+      cdp('WebAuthn.disable').then(() => cdp('WebAuthn.enable')).then(() =>
         cdp('WebAuthn.addVirtualAuthenticator', {
           options: { protocol: 'ctap2', transport: 'usb', hasResidentKey: true, hasUserVerification: true,
                      isUserVerified: true, automaticPresenceSimulation: true },
