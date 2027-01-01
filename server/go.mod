@@ -4,9 +4,9 @@ go 1.27
 
 require (
 	github.com/eclipse/paho.mqtt.golang v1.5.2
-	github.com/gin-contrib/location/v2 v2.0.6
-	github.com/gin-contrib/static v1.1.11
-	github.com/gin-gonic/gin v1.12.0
+	github.com/gin-contrib/location/v2 v2.0.7
+	github.com/gin-contrib/static v1.1.12
+	github.com/gin-gonic/gin v1.13.0
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/uuid v1.6.0
@@ -16,7 +16,7 @@ require (
 	golang.org/x/image v0.49.0
 	golang.org/x/net v0.65.0
 	golang.org/x/text v0.45.0
-	gorm.io/driver/mysql v1.6.0
+	gorm.io/driver/mysql v1.6.1
 	gorm.io/driver/sqlite v1.6.0
 	gorm.io/gorm v1.31.2
 )
